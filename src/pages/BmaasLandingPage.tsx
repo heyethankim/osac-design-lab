@@ -221,7 +221,7 @@ const LANDING_TOPICS: TopicCard[] = [
   },
   {
     id: TOPIC_QUOTA_MANAGEMENT,
-    title: 'Quota and management',
+    title: 'Quota & Notifications',
     description:
       'Quota management plus self-service notifications — email, webhook, and Slack routing for resource events (Tenant Admin hub and Tenant User preferences).',
     status: 'In progress',
