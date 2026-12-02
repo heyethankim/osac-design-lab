@@ -224,7 +224,7 @@ const LANDING_TOPICS: TopicCard[] = [
     title: 'Quota & Notifications',
     description:
       'Quota management plus self-service notifications — email, webhook, and Slack routing for resource events (Tenant Admin hub and Tenant User preferences).',
-    status: 'In progress',
+    status: 'In review',
     jiras: [
       {
         key: 'OSAC-4500',
