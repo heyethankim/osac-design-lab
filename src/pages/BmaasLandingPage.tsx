@@ -148,7 +148,7 @@ const LANDING_TOPICS: TopicCard[] = [
     title: 'External billing ID',
     description:
       'Compare Provider Admin designs for capturing and showing an optional external billing identifier on tenants.',
-    status: 'In review',
+    status: 'Done',
     jiras: [
       {
         key: 'OSAC-6161',
@@ -166,7 +166,7 @@ const LANDING_TOPICS: TopicCard[] = [
     title: 'Service accounts',
     description:
       'Compare Tenant Admin designs for non-human identities, credentials, and role access.',
-    status: 'In review',
+    status: 'Done',
     jiras: [
       {
         key: 'OSAC-5149',
