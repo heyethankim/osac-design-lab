@@ -128,7 +128,7 @@ const LEGACY_TENANT_ADMIN_NAV_IDS: Record<string, TenantAdminNavId> = {
   'catalog-manager': 'catalog',
   'team-access': 'projects-teams',
   'cost-allocation': 'overview',
-  'quota-distribution': 'overview',
+  'quota-distribution': 'administration-quotas',
   'ip-pools': 'overview',
   billing: 'administration-billing',
   administrators: 'administration-roles',

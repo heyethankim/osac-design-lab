@@ -2,8 +2,11 @@ import {
   buildNavigationStructurePath,
   buildProviderCreateCatalogItemPath,
   buildProviderOrganizationsPath,
+  buildProviderWorkspacePath,
   buildTenantAdminCatalogPath,
   buildTenantAdminServiceAccountsPath,
+  buildTenantAdminWorkspacePath,
+  buildTenantUserWorkspacePath,
   NAVIGATION_STRUCTURE_TOPIC_ID,
   WORKSPACE_ACTION_REGISTER_TENANT,
   WORKSPACE_DESIGN_MULTI_SERVICE,
@@ -21,6 +24,7 @@ export const TOPIC_SERVICE_ACCOUNTS = 'service-accounts'
 export const TOPIC_EXTERNAL_BILLING_ID = 'external-billing-id'
 export const TOPIC_MULTI_SERVICE_CATALOG = 'multi-service-catalog'
 export const TOPIC_TENANT_CONTEXT_SWITCHER = 'tenant-context-switcher'
+export const TOPIC_QUOTA_MANAGEMENT = 'quota-management'
 
 export type DesignHubOption = {
   key: string
@@ -127,6 +131,39 @@ export const DESIGN_HUB_TOPIC_OPTIONS: Record<string, readonly DesignHubOption[]
   ],
   // Single design — no hub Design 1/2 tabs.
   [TOPIC_TENANT_CONTEXT_SWITCHER]: [],
+  /** Navigation structure Design 2 shells — switch by persona. */
+  [TOPIC_QUOTA_MANAGEMENT]: [
+    {
+      key: 'provider-admin',
+      label: 'Provider Admin',
+      to: buildProviderWorkspacePath({
+        nav: 'administration-quotas',
+        topic: TOPIC_QUOTA_MANAGEMENT,
+        design: '2',
+      }),
+      isCurrent: (pathname) => pathname.startsWith('/provider/'),
+    },
+    {
+      key: 'tenant-admin',
+      label: 'Tenant Admin',
+      to: buildTenantAdminWorkspacePath({
+        nav: 'administration-notifications',
+        topic: TOPIC_QUOTA_MANAGEMENT,
+        design: '2',
+      }),
+      isCurrent: (pathname) => pathname.includes('/tenant-admin/'),
+    },
+    {
+      key: 'tenant-user',
+      label: 'Tenant User',
+      to: buildTenantUserWorkspacePath({
+        nav: 'notifications',
+        topic: TOPIC_QUOTA_MANAGEMENT,
+        design: '2',
+      }),
+      isCurrent: (pathname) => pathname.includes('/tenant-user/'),
+    },
+  ],
   [TOPIC_FULL_VS_MAX_WIDTH]: [
     {
       key: '1',

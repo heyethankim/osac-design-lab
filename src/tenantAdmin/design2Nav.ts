@@ -17,6 +17,8 @@ const DESIGN2_LEAF_TO_WORKSPACE: Record<string, TenantAdminNavId> = {
   'external-ips': 'networking-external-ip-pools',
   roles: 'administration-roles',
   'service-accounts': 'administration-service-accounts',
+  quotas: 'administration-quotas',
+  notifications: 'administration-notifications',
   'identity-provider': 'administration-identity-providers',
   secrets: 'secrets',
   'activity-log': 'administration-activity-log',

@@ -6,6 +6,7 @@ import { TenantShell } from '../components/tenant/TenantShell'
 import { DEMO_TENANT_DISPLAY_ADMIN, isDemoTenantId, type DemoTenantId } from '../demoTenant'
 import {
   TOPIC_MULTI_SERVICE_CATALOG,
+  TOPIC_QUOTA_MANAGEMENT,
   TOPIC_SERVICE_ACCOUNTS,
   TOPIC_TENANT_CONTEXT_SWITCHER,
 } from '../designHub/topics'
@@ -17,6 +18,8 @@ import { TenantAdminOverviewPage } from './tenant-admin/TenantAdminOverviewPage'
 import { TenantAdminAdministratorsPage } from './tenant-admin/TenantAdminAdministratorsPage'
 import { TenantAdminBillingPage } from './tenant-admin/TenantAdminBillingPage'
 import { TenantAdminProjectsTeamsPage } from './tenant-admin/TenantAdminProjectsTeamsPage'
+import { TenantAdminNotificationsPage } from './tenant-admin/TenantAdminNotificationsPage'
+import { TenantAdminQuotasPage } from './tenant-admin/TenantAdminQuotasPage'
 import { TenantAdminServiceAccountsPage } from './tenant-admin/TenantAdminServiceAccountsPage'
 import { TenantSecretsPage } from './tenant/TenantSecretsPage'
 import { TenantUserInstancesPage } from './tenant-user/TenantUserInstancesPage'
@@ -97,6 +100,8 @@ function isTenantAdminNavId(value: string | null): value is TenantAdminNavId {
     value === 'storage-volumes' ||
     value === 'administration-roles' ||
     value === 'administration-service-accounts' ||
+    value === 'administration-quotas' ||
+    value === 'administration-notifications' ||
     value === 'administration-billing' ||
     value === 'administration-identity-providers' ||
     value === 'administration-activity-log' ||
@@ -260,9 +265,12 @@ export function TenantAdminWorkspacePage() {
     topicId === TOPIC_MULTI_SERVICE_CATALOG && designParam === '2'
   const isTenantContextSwitcher =
     topicId === TOPIC_TENANT_CONTEXT_SWITCHER && (designParam === '2' || !designParam)
+  const isQuotaManagementDesign2 =
+    topicId === TOPIC_QUOTA_MANAGEMENT && (designParam === '2' || !designParam)
   const isServiceAccountsDesign2 =
     topicId === TOPIC_SERVICE_ACCOUNTS && designParam === '2'
-  const useDesign2Nav = isMultiServiceCatalogDesign2 || isTenantContextSwitcher
+  const useDesign2Nav =
+    isMultiServiceCatalogDesign2 || isTenantContextSwitcher || isQuotaManagementDesign2
   const navItems = useMemo((): TenantAdminNavItem[] => {
     if (useDesign2Nav) {
       return getTenantAdminDesign2NavItems()
@@ -465,6 +473,18 @@ export function TenantAdminWorkspacePage() {
         )
       case 'administration-service-accounts':
         return <TenantAdminServiceAccountsPage tenantSlug={tenant} />
+      case 'administration-quotas':
+        return <TenantAdminQuotasPage />
+      case 'administration-notifications':
+        return (
+          <TenantAdminNotificationsPage
+            tenantSlug={tenant}
+            onNavigateToProject={(project) => {
+              setOpenProjectId(project.id)
+              handleNavChange('projects-teams')
+            }}
+          />
+        )
       case 'administration-billing':
         return <TenantAdminBillingPage organization={organization} />
       case 'networking-virtual-networks':

@@ -472,6 +472,8 @@ export function isProviderAdminNavId(value: string | null): value is ProviderAdm
     value === 'storage-backends' ||
     value === 'storage-tiers' ||
     value === 'administration-organizations' ||
+    value === 'administration-quotas' ||
+    value === 'administration-notifications' ||
     value === 'administration-billing' ||
     value === 'administration-rate-cards' ||
     value === 'system'

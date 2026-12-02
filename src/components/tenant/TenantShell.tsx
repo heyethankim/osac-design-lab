@@ -3,10 +3,8 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { BarsIcon } from '@patternfly/react-icons/dist/esm/icons/bars-icon'
 import { CogIcon } from '@patternfly/react-icons/dist/esm/icons/cog-icon'
-import { OutlinedQuestionCircleIcon } from '@patternfly/react-icons/dist/esm/icons/outlined-question-circle-icon'
 import { UserIcon } from '@patternfly/react-icons/dist/esm/icons/user-icon'
 import {
-  Button,
   Divider,
   Dropdown,
   DropdownItem,
@@ -38,6 +36,8 @@ import type { TenantNavGroup, TenantNavItem } from '../../tenantShell/constants'
 import { flattenTenantNavItems } from '../../tenantShell/constants'
 import { isNorthSummitBankOrganization } from '../../providerAdmin/organizations'
 import { TenantContextSwitcher } from '../provider-admin/TenantContextSwitcher'
+import { NotificationCenter } from '../quotaNotifications/NotificationCenter'
+import { MastheadHelpMenu } from '../shared/MastheadHelpMenu'
 import { UserPreferencesModal } from '../shared/UserPreferencesModal'
 import { BlueSolaceMastheadLogo } from './BlueSolaceMastheadLogo'
 import { NorthsummitBankMastheadLogo } from './NorthsummitBankMastheadLogo'
@@ -95,10 +95,13 @@ export function TenantShell({
     tenantContextSwitcherTopicId && tenantContextWorkspaceSlug,
   )
   const navigate = useNavigate()
+  const [, setIsNotificationDrawerExpanded] = useState(false)
   const flattenedNavItems =
     navGroups.length > 0
       ? flattenTenantNavItems(navGroups.flatMap((group) => group.items))
       : flattenTenantNavItems(navItems)
+  const notificationPersona =
+    role === 'tenant-user' ? 'tenant-user' : role === 'tenant-admin' ? 'tenant-admin' : null
   const [internalActiveNavId, setInternalActiveNavId] = useState(flattenedNavItems[0]?.id ?? '')
   const activeNavId = activeNavIdProp ?? internalActiveNavId
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
@@ -233,65 +236,72 @@ export function TenantShell({
           <span className="northsummit-masthead-content__spacer" aria-hidden />
         )}
         <Toolbar ouiaId="tenant-masthead-utilities-toolbar" className="northsummit-masthead-utilities-toolbar">
-          <ToolbarContent alignItems="center">
-            <ToolbarGroup
-              align={{ default: 'alignEnd' }}
-              variant="action-group-plain"
-              gap={{ default: 'gapSm' }}
-            >
-              <ToolbarItem>
-                <Button variant="plain" aria-label="Help">
-                  <OutlinedQuestionCircleIcon />
-                </Button>
-              </ToolbarItem>
-              <ToolbarItem>
-                <Dropdown
-                  isOpen={isUserMenuOpen}
-                  onSelect={() => setIsUserMenuOpen(false)}
-                  onOpenChange={setIsUserMenuOpen}
-                  popperProps={{ position: 'right' }}
-                  toggle={(toggleRef) => (
-                    <MenuToggle
-                      ref={toggleRef}
-                      isExpanded={isUserMenuOpen}
-                      onClick={() => setIsUserMenuOpen((open) => !open)}
-                      icon={<UserIcon />}
-                      className="osac-masthead-account-menu-toggle"
-                      aria-label={`${displayName}, ${roleLabel}`}
-                    >
-                      <span className="osac-masthead-account-toggle">
-                        <span className="osac-masthead-account-toggle__name">{displayName}</span>
-                        <Label color="grey" isCompact className="osac-masthead-account-toggle__role-label">
-                          {roleLabel}
-                        </Label>
-                      </span>
-                    </MenuToggle>
-                  )}
-                >
-                  <DropdownList>
-                    <DropdownItem
-                      value="user-preferences"
-                      icon={<CogIcon />}
-                      onClick={() => {
-                        setIsUserMenuOpen(false)
-                        setIsPreferencesModalOpen(true)
-                      }}
-                    >
-                      User preferences
-                    </DropdownItem>
-                    <Divider />
-                    <DropdownItem
-                      value="logout"
-                      onClick={() => {
-                        setIsUserMenuOpen(false)
-                        navigate('/')
-                      }}
-                    >
-                      Log out
-                    </DropdownItem>
-                  </DropdownList>
-                </Dropdown>
-              </ToolbarItem>
+          <ToolbarContent>
+            <ToolbarGroup align={{ default: 'alignEnd' }}>
+              <ToolbarGroup variant="action-group-plain">
+                {notificationPersona ? (
+                  <ToolbarItem>
+                    <NotificationCenter
+                      persona={notificationPersona}
+                      onExpandedChange={setIsNotificationDrawerExpanded}
+                      onNavigate={(navTarget) => onNavChange?.(navTarget)}
+                    />
+                  </ToolbarItem>
+                ) : null}
+                <ToolbarItem>
+                  <MastheadHelpMenu persona={role} />
+                </ToolbarItem>
+              </ToolbarGroup>
+              <ToolbarGroup>
+                <ToolbarItem>
+                  <Dropdown
+                    isOpen={isUserMenuOpen}
+                    onSelect={() => setIsUserMenuOpen(false)}
+                    onOpenChange={setIsUserMenuOpen}
+                    popperProps={{ position: 'right' }}
+                    toggle={(toggleRef) => (
+                      <MenuToggle
+                        ref={toggleRef}
+                        isExpanded={isUserMenuOpen}
+                        onClick={() => setIsUserMenuOpen((open) => !open)}
+                        icon={<UserIcon />}
+                        className="osac-masthead-account-menu-toggle"
+                        aria-label={`${displayName}, ${roleLabel}`}
+                      >
+                        <span className="osac-masthead-account-toggle">
+                          <span className="osac-masthead-account-toggle__name">{displayName}</span>
+                          <Label color="grey" isCompact className="osac-masthead-account-toggle__role-label">
+                            {roleLabel}
+                          </Label>
+                        </span>
+                      </MenuToggle>
+                    )}
+                  >
+                    <DropdownList>
+                      <DropdownItem
+                        value="user-preferences"
+                        icon={<CogIcon />}
+                        onClick={() => {
+                          setIsUserMenuOpen(false)
+                          setIsPreferencesModalOpen(true)
+                        }}
+                      >
+                        User preferences
+                      </DropdownItem>
+                      <Divider />
+                      <DropdownItem
+                        value="logout"
+                        onClick={() => {
+                          setIsUserMenuOpen(false)
+                          navigate('/')
+                        }}
+                      >
+                        Log out
+                      </DropdownItem>
+                    </DropdownList>
+                  </Dropdown>
+                </ToolbarItem>
+              </ToolbarGroup>
             </ToolbarGroup>
           </ToolbarContent>
         </Toolbar>

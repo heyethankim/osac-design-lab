@@ -422,6 +422,18 @@ export const providerAdminNavDesign2: PersonaNavConfig = {
             'Onboard organizations, connect their IdP, keep them organized, and make sure billing is hooked up.',
         },
         {
+          id: 'quotas',
+          label: 'Quotas',
+          description:
+            'Assign capacity with quota profiles, track over-commit, and set per-tenant ceilings.',
+        },
+        {
+          id: 'notifications',
+          label: 'Notifications',
+          description:
+            'Broadcast platform maintenance and system alerts across the entire system.',
+        },
+        {
           id: 'secrets',
           label: 'Secrets',
           description:
@@ -588,6 +600,18 @@ export const tenantAdminNavDesign2: PersonaNavConfig = {
             'Plug in how people sign in — connect your IdP so the right folks get access.',
         },
         {
+          id: 'quotas',
+          label: 'Quotas',
+          description:
+            'See tenant ceilings, distribute project quotas, and request increases from the provider.',
+        },
+        {
+          id: 'notifications',
+          label: 'Notifications',
+          description:
+            'Configure team email and webhook notifications and delivery for resource events.',
+        },
+        {
           id: 'secrets',
           label: 'Secrets',
           description:
@@ -694,6 +718,12 @@ export const tenantUserNavDesign2: PersonaNavConfig = {
       groupId: 'administration',
       label: 'Administration',
       children: [
+        {
+          id: 'notifications',
+          label: 'Notifications',
+          description:
+            'Personal email, webhook, and Slack notifications for resources you care about.',
+        },
         {
           id: 'secrets',
           label: 'Secrets',

@@ -9,6 +9,8 @@ export type TenantAdminNavId =
   | 'storage-volumes'
   | 'administration-roles'
   | 'administration-service-accounts'
+  | 'administration-quotas'
+  | 'administration-notifications'
   | 'administration-billing'
   | 'administration-identity-providers'
   | 'administration-activity-log'
@@ -64,8 +66,10 @@ export const TENANT_ADMIN_ADMINISTRATION_NAV_ITEMS: ReadonlyArray<{
 }> = [
   { id: 'administration-roles', label: 'Users' },
   { id: 'administration-service-accounts', label: 'Service accounts' },
-  { id: 'administration-billing', label: 'Billing' },
   { id: 'administration-identity-providers', label: 'Identity provider' },
+  { id: 'administration-quotas', label: 'Quotas' },
+  { id: 'administration-notifications', label: 'Notifications' },
+  { id: 'administration-billing', label: 'Billing' },
 ]
 
 export const TENANT_ADMIN_NAV_ITEMS: TenantAdminNavItem[] = [

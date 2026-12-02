@@ -332,6 +332,8 @@ export type LaunchInstanceWizardForm = {
   subnetId: string
   securityGroupId: string
   externalIpPoolId: string
+  /** Email when this resource is ready or fails (in-flow notification opt-in). */
+  notifyOnReadyOrFailed: boolean
 }
 
 export const LAUNCH_INSTANCE_NAME_PREFIX_BY_SERVICE: Record<CatalogServiceId, string> = {
@@ -417,6 +419,7 @@ export const DEFAULT_LAUNCH_INSTANCE_WIZARD_FORM: LaunchInstanceWizardForm = {
   subnetId: '',
   securityGroupId: '',
   externalIpPoolId: '',
+  notifyOnReadyOrFailed: true,
 }
 
 export function createLaunchInstanceWizardForm(options: {

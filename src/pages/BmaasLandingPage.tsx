@@ -38,6 +38,7 @@ import {
   TOPIC_FULL_VS_MAX_WIDTH,
   TOPIC_MULTI_SERVICE_CATALOG,
   TOPIC_NAVIGATION_STRUCTURE,
+  TOPIC_QUOTA_MANAGEMENT,
   TOPIC_SERVICE_ACCOUNTS,
   TOPIC_TENANT_CONTEXT_SWITCHER,
 } from '../designHub/topics'
@@ -53,9 +54,14 @@ import {
 } from '../shared/workspaceNavUrl'
 import redHatHatLogoUrl from '../assets/Logo-RedHat-Hat-Color-RGB.svg?url'
 
-type TopicStatus = 'In progress' | 'In review' | 'Draft'
+type TopicStatus = 'In progress' | 'In review' | 'Draft' | 'Done'
 
-const TOPIC_STATUS_SECTIONS: readonly TopicStatus[] = ['In review', 'In progress', 'Draft']
+const TOPIC_STATUS_SECTIONS: readonly TopicStatus[] = [
+  'In review',
+  'In progress',
+  'Draft',
+  'Done',
+]
 
 const LANDING_RESOURCES = [
   {
@@ -90,10 +96,10 @@ type TopicCard = {
   isGoldPattern?: boolean
   /** Omit from landing sections while keeping the topic definition for later. */
   hidden?: boolean
-  jira?: {
+  jiras?: readonly {
     key: string
     href: string
-  }
+  }[]
   /** Shown above author attribution on topic cards. */
   fixVersion?: string
   authors: string
@@ -121,10 +127,12 @@ const LANDING_TOPICS: TopicCard[] = [
     description:
       'Compare Provider Admin designs for capturing and showing an optional external billing identifier on tenants.',
     status: 'In review',
-    jira: {
-      key: 'OSAC-6161',
-      href: 'https://redhat.atlassian.net/browse/OSAC-6161',
-    },
+    jiras: [
+      {
+        key: 'OSAC-6161',
+        href: 'https://redhat.atlassian.net/browse/OSAC-6161',
+      },
+    ],
     fixVersion: '0.4',
     authors: 'Ethan Kim',
     updated: BMAAS_LANDING_LAST_UPDATED,
@@ -137,10 +145,12 @@ const LANDING_TOPICS: TopicCard[] = [
     description:
       'Compare Tenant Admin designs for non-human identities, credentials, and role access.',
     status: 'In review',
-    jira: {
-      key: 'OSAC-5149',
-      href: 'https://redhat.atlassian.net/browse/OSAC-5149',
-    },
+    jiras: [
+      {
+        key: 'OSAC-5149',
+        href: 'https://redhat.atlassian.net/browse/OSAC-5149',
+      },
+    ],
     fixVersion: '0.4',
     authors: 'Ethan Kim',
     updated: BMAAS_LANDING_LAST_UPDATED,
@@ -210,11 +220,33 @@ const LANDING_TOPICS: TopicCard[] = [
     ],
   },
   {
+    id: TOPIC_QUOTA_MANAGEMENT,
+    title: 'Quota and management',
+    description:
+      'Quota management plus self-service notifications — email, webhook, and Slack routing for resource events (Tenant Admin hub and Tenant User preferences).',
+    status: 'In progress',
+    jiras: [
+      {
+        key: 'OSAC-4500',
+        href: 'https://redhat.atlassian.net/browse/OSAC-4500',
+      },
+      {
+        key: 'OSAC-75',
+        href: 'https://redhat.atlassian.net/browse/OSAC-75',
+      },
+    ],
+    fixVersion: '0.6',
+    authors: 'Ethan Kim',
+    updated: BMAAS_LANDING_LAST_UPDATED,
+    personas: ['Provider Admin', 'Tenant Admin', 'Tenant User'],
+    designs: designsForTopic(TOPIC_QUOTA_MANAGEMENT),
+  },
+  {
     id: TOPIC_FULL_VS_MAX_WIDTH,
     title: 'Full width vs. Max width',
     description:
       'Compare wizard content width: Design 1 uses the previous full width; Design 2 uses the new max/min width.',
-    status: 'In review',
+    status: 'Done',
     isGoldPattern: true,
     fixVersion: '0.4',
     authors: 'Ethan Kim',
@@ -232,7 +264,7 @@ function topicSearchHaystack(topic: TopicCard): string {
     topic.fixVersion ? `fix version ${topic.fixVersion}` : '',
     topic.authors,
     topic.updated,
-    topic.jira?.key,
+    ...(topic.jiras?.map((jira) => jira.key) ?? []),
     topic.isGoldPattern ? 'golden pattern' : '',
     ...topic.personas,
     ...topic.designs.map((design) => design.label),
@@ -295,13 +327,44 @@ function DesignLinks({ title, designs }: { title: string; designs: DesignOption[
   )
 }
 
+function TopicJiraLinks({
+  jiras,
+}: {
+  jiras: NonNullable<TopicCard['jiras']>
+}) {
+  return (
+    <Flex
+      alignItems={{ default: 'alignItemsCenter' }}
+      gap={{ default: 'gapSm' }}
+      flexWrap={{ default: 'wrap' }}
+      className="bmaas-landing-topic-card__jiras"
+    >
+      {jiras.map((jira) => (
+        <Button
+          key={jira.key}
+          variant="link"
+          component="a"
+          isInline
+          href={jira.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="bmaas-landing-topic-card__jira"
+          aria-label={`Jira ${jira.key}`}
+        >
+          {jira.key}
+        </Button>
+      ))}
+    </Flex>
+  )
+}
+
 function TopicDesignCard({
   id,
   title,
   description,
   status,
   isGoldPattern = false,
-  jira,
+  jiras,
   fixVersion,
   authors,
   updated,
@@ -341,20 +404,7 @@ function TopicDesignCard({
                 </Label>
               ) : null}
             </Flex>
-            {jira ? (
-              <Button
-                variant="link"
-                component="a"
-                isInline
-                href={jira.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="bmaas-landing-topic-card__jira"
-                aria-label={`Jira ${jira.key}`}
-              >
-                {jira.key}
-              </Button>
-            ) : null}
+            {jiras?.length ? <TopicJiraLinks jiras={jiras} /> : null}
           </Flex>
           <Title id={id} headingLevel="h3" size="lg" className="bmaas-landing-topic-card__title">
             {title}
@@ -422,20 +472,7 @@ function TopicListRow({
                 Golden pattern
               </Label>
             ) : null}
-            {topic.jira ? (
-              <Button
-                variant="link"
-                component="a"
-                isInline
-                href={topic.jira.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="bmaas-landing-topic-card__jira"
-                aria-label={`Jira ${topic.jira.key}`}
-              >
-                {topic.jira.key}
-              </Button>
-            ) : null}
+            {topic.jiras?.length ? <TopicJiraLinks jiras={topic.jiras} /> : null}
           </Flex>
           <Content component="p" className="bmaas-landing-topic-card__description">
             {topic.description}

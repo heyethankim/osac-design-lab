@@ -102,6 +102,12 @@ import {
   getKubernetesResourceNameValidation,
   isValidKubernetesResourceName,
 } from '../../shared/kubernetesResourceName'
+import type { QuotaProfileId } from '../../quotaNotifications/demoData'
+import {
+  assignTenantQuotaProfile,
+  getQuotaProfile,
+  listQuotaProfiles,
+} from '../../quotaNotifications/quotaFoundation'
 
 /**
  * External billing ID Design Lab variants.
@@ -218,7 +224,10 @@ export function TenantOnboardingWizard({
   const wizardTitle = isExistingTenantMode ? 'Edit tenant' : 'Register tenant'
   const wizardStartIndex = (() => {
     if (isResumeBillingMode) {
-      return 2
+      const billingIndex = TENANT_ONBOARDING_STEPS.findIndex(
+        (step) => step.id === 'billing_account',
+      )
+      return billingIndex >= 0 ? billingIndex + 1 : 1
     }
     const stepIndex = TENANT_ONBOARDING_STEPS.findIndex((step) => step.id === initialStepId)
     return stepIndex >= 0 ? stepIndex + 1 : 1
@@ -243,6 +252,12 @@ export function TenantOnboardingWizard({
   const [selectedAccountName, setSelectedAccountName] = useState('')
   const [linkError, setLinkError] = useState<string | null>(null)
   const [isLinking, setIsLinking] = useState(false)
+  const [quotaProfileId, setQuotaProfileId] = useState<QuotaProfileId>(
+    () => sourceOrganization?.quotaProfileId ?? 'medium',
+  )
+  const [quotaProfiles, setQuotaProfiles] = useState(() => listQuotaProfiles())
+  const selectedQuotaProfile =
+    quotaProfiles.find((profile) => profile.id === quotaProfileId) ?? getQuotaProfile(quotaProfileId)
   const linkBillingNow = !hideIntegratedBillingUi && billingLinkTiming === 'now'
   const usesExternalBillingOnly = hideIntegratedBillingUi || billingLinkTiming === 'later'
   const selectedBillingPlatform = getBillingPlatformOption(billingPlatformId)
@@ -390,6 +405,7 @@ export function TenantOnboardingWizard({
     setSelectedAccountName('')
     setLinkError(null)
     setIsLinking(false)
+    setQuotaProfileId('medium')
   }
 
   const handleClose = () => {
@@ -409,6 +425,8 @@ export function TenantOnboardingWizard({
       return
     }
 
+    setQuotaProfiles(listQuotaProfiles())
+
     if (sourceOrganization) {
       const linkedReference =
         sourceOrganization.m360AccountId?.trim() ||
@@ -419,6 +437,7 @@ export function TenantOnboardingWizard({
       const billingDefaults = getDefaultBillingSelections(sourceOrganization)
       setForm(formFromRegisteredOrganization(sourceOrganization))
       setCreatedOrganization(sourceOrganization)
+      setQuotaProfileId(sourceOrganization.quotaProfileId ?? 'medium')
       setSelectedAccountName(
         resumedAccount
           ? getM360AccountTenantName(resumedAccount)
@@ -431,6 +450,7 @@ export function TenantOnboardingWizard({
     }
 
     setForm(buildTenantOnboardingForm(getProviderRegisteredOrganizations()))
+    setQuotaProfileId('medium')
     setSelectedAccountName(DEFAULT_ONBOARDING_M360_ACCOUNT_NAME)
   }, [editingOrganization, isOpen, resumeOrganization])
 
@@ -589,6 +609,7 @@ export function TenantOnboardingWizard({
       idpInviteExpiresAt: null,
       ...breakGlass,
       breakGlassIssuedAt: new Date().toISOString(),
+      quotaProfileId,
       rbacConfigured: false,
       status: 'Pending activation',
       createdAt: new Date().toISOString(),
@@ -623,7 +644,16 @@ export function TenantOnboardingWizard({
       externalBillingId: normalizeExternalBillingId(form.externalBillingId).trim(),
       logoSrc: form.logoSrc.trim() || null,
       logoFileName: form.logoFileName.trim() || null,
+      quotaProfileId,
     }
+  }
+
+  const persistQuotaAssignment = (organization: RegisteredOrganization) => {
+    assignTenantQuotaProfile({
+      tenantName: organization.name,
+      profileId: quotaProfileId,
+      limits: selectedQuotaProfile.limits,
+    })
   }
 
   const handleCreateTenant = (): boolean => {
@@ -634,7 +664,7 @@ export function TenantOnboardingWizard({
       if (!organization) {
         return false
       }
-      setCreatedOrganization(organization)
+      setCreatedOrganization({ ...organization, quotaProfileId })
       return true
     }
 
@@ -643,7 +673,7 @@ export function TenantOnboardingWizard({
       return false
     }
 
-    setCreatedOrganization(organization)
+    setCreatedOrganization({ ...organization, quotaProfileId })
     return true
   }
 
@@ -705,10 +735,15 @@ export function TenantOnboardingWizard({
       tenantSetupStatus: 'ready',
     }
 
-    setCreatedOrganization(linked)
-    onPersistOrganization(linked)
+    const withQuota: RegisteredOrganization = {
+      ...linked,
+      quotaProfileId,
+    }
+    setCreatedOrganization(withQuota)
+    persistQuotaAssignment(withQuota)
+    onPersistOrganization(withQuota)
     setIsLinking(false)
-    return linked
+    return withQuota
   }
 
   const handleCompleteWithoutBilling = async (): Promise<RegisteredOrganization | null> => {
@@ -730,24 +765,28 @@ export function TenantOnboardingWizard({
 
     // Design 2: no integrated billing — optional external ID must not leave "Billing pending".
     // Empty ID is allowed; providers can add or update it later via inline edit on tenant details.
-    const withoutBillingLink: RegisteredOrganization = hideIntegratedBillingUi
-      ? {
-          ...organization,
-          externalBillingId,
-          m360AccountId: '',
-          billingAccountId: '',
-          billingAccountName: '',
-          billingAccountLinked: false,
-          m360ConnectionStatus: 'not_found',
-          tenantSetupStatus: 'ready',
-        }
-      : {
-          // Design 1 "Set up later": keep billing incomplete until an M360 account is linked.
-          ...organization,
-          externalBillingId,
-        }
+    const withoutBillingLink: RegisteredOrganization = {
+      ...(hideIntegratedBillingUi
+        ? {
+            ...organization,
+            externalBillingId,
+            m360AccountId: '',
+            billingAccountId: '',
+            billingAccountName: '',
+            billingAccountLinked: false,
+            m360ConnectionStatus: 'not_found' as const,
+            tenantSetupStatus: 'ready' as const,
+          }
+        : {
+            // Design 1 "Set up later": keep billing incomplete until an M360 account is linked.
+            ...organization,
+            externalBillingId,
+          }),
+      quotaProfileId,
+    }
 
     setCreatedOrganization(withoutBillingLink)
+    persistQuotaAssignment(withoutBillingLink)
     onPersistOrganization(withoutBillingLink)
     setIsLinking(false)
     return withoutBillingLink
@@ -1321,6 +1360,10 @@ export function TenantOnboardingWizard({
               </DescriptionListDescription>
             </DescriptionListGroup>
           ) : null}
+          <DescriptionListGroup>
+            <DescriptionListTerm>Quota profile</DescriptionListTerm>
+            <DescriptionListDescription>{selectedQuotaProfile.label}</DescriptionListDescription>
+          </DescriptionListGroup>
         </DescriptionList>
         {linkError ? (
           <Alert variant="danger" isInline title="Unable to register tenant" className="tenant-onboarding__alert">
@@ -1331,10 +1374,85 @@ export function TenantOnboardingWizard({
     )
   }
 
+  function quotaProfileSummary(profileId: QuotaProfileId): string {
+    const profile = getQuotaProfile(profileId)
+    const limits = profile.limits
+    if (profile.id === 'unlimited') {
+      return 'No soft ceilings — usage still tracked against platform capacity.'
+    }
+    return `${limits.vcpu} vCPU · ${limits.memoryGiB} GiB · ${limits.gpuH100 + limits.gpuA100} GPUs · ${limits.bmStandard + limits.bmGpu} bare metal · ${limits.controlPlanes} clusters`
+  }
+
+  function renderQuotaStep() {
+    return (
+      <div className="provider-admin-organizations__wizard-step tenant-onboarding__step">
+        <Content component="p" className="provider-admin-organizations__wizard-lede">
+          Choose a starting profile. Full limits live under Quotas; you can change them later.
+        </Content>
+        <div
+          className="provider-setup-template__card-group tenant-onboarding__quota-cards"
+          role="radiogroup"
+          aria-label="Quota profile"
+        >
+          {quotaProfiles.map((profile) => {
+            const isSelected = quotaProfileId === profile.id
+            const titleId = `tenant-onboarding-quota-${profile.id}-title`
+            const isRecommended = profile.id === 'medium'
+
+            return (
+              <button
+                key={profile.id}
+                type="button"
+                role="radio"
+                aria-checked={isSelected}
+                aria-labelledby={titleId}
+                className={`provider-setup-template__select-card tenant-onboarding__quota-card${
+                  isSelected ? ' provider-setup-template__select-card--selected' : ''
+                }`}
+                onClick={() => setQuotaProfileId(profile.id)}
+              >
+                {isSelected ? (
+                  <Label
+                    color="grey"
+                    isCompact
+                    className="provider-setup-template__select-card-selected-badge"
+                  >
+                    Selected
+                  </Label>
+                ) : isRecommended ? (
+                  <Label
+                    color="blue"
+                    isCompact
+                    className="provider-setup-template__select-card-selected-badge"
+                  >
+                    Recommended
+                  </Label>
+                ) : null}
+                <Title
+                  id={titleId}
+                  headingLevel="h3"
+                  size="md"
+                  className="provider-setup-template__select-card-title"
+                >
+                  {profile.label}
+                </Title>
+                <Content component="p" className="provider-setup-template__select-card-detail">
+                  {quotaProfileSummary(profile.id)}
+                </Content>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
+
   function renderStepContent(stepId: TenantOnboardingStepId) {
     switch (stepId) {
       case 'general':
         return renderGeneralStep()
+      case 'quota':
+        return renderQuotaStep()
       case 'billing_account':
         return renderBillingAccountStep()
       case 'review':
@@ -1355,6 +1473,12 @@ export function TenantOnboardingWizard({
           }
         />
       )
+    }
+
+    if (stepId === 'quota') {
+      return wrapStepFooter({
+        isNextDisabled: false,
+      })
     }
 
     if (stepId === 'billing_account') {

@@ -511,6 +511,76 @@ export function buildProviderTenantContextSwitcherPath(options?: {
   return `/provider/workspace?${params.toString()}`
 }
 
+/** Provider Admin workspace deep link (Design Lab hub topics). */
+export function buildProviderWorkspacePath(options?: {
+  nav?: string
+  topic?: string
+  design?: string
+  fromDesignHub?: boolean
+}): string {
+  const params = new URLSearchParams({
+    nav: options?.nav?.trim() || 'overview',
+  })
+  if (options?.fromDesignHub !== false) {
+    params.set(WORKSPACE_HUB_PARAM, WORKSPACE_HUB_VALUE)
+  }
+  if (options?.topic) {
+    params.set(WORKSPACE_TOPIC_PARAM, options.topic)
+  }
+  if (options?.design) {
+    params.set(WORKSPACE_DESIGN_PARAM, options.design)
+  }
+  return `/provider/workspace?${params.toString()}`
+}
+
+/** Tenant Admin workspace deep link (Design Lab hub topics). */
+export function buildTenantAdminWorkspacePath(options?: {
+  tenant?: string
+  nav?: string
+  topic?: string
+  design?: string
+  fromDesignHub?: boolean
+}): string {
+  const tenant = options?.tenant?.trim() || 'northsummit'
+  const params = new URLSearchParams({
+    nav: options?.nav?.trim() || 'overview',
+  })
+  if (options?.fromDesignHub !== false) {
+    params.set(WORKSPACE_HUB_PARAM, WORKSPACE_HUB_VALUE)
+  }
+  if (options?.topic) {
+    params.set(WORKSPACE_TOPIC_PARAM, options.topic)
+  }
+  if (options?.design) {
+    params.set(WORKSPACE_DESIGN_PARAM, options.design)
+  }
+  return `/tenant-admin/${tenant}/workspace?${params.toString()}`
+}
+
+/** Tenant User workspace deep link (Design Lab hub topics). */
+export function buildTenantUserWorkspacePath(options?: {
+  tenant?: string
+  nav?: string
+  topic?: string
+  design?: string
+  fromDesignHub?: boolean
+}): string {
+  const tenant = options?.tenant?.trim() || 'northsummit'
+  const params = new URLSearchParams({
+    nav: options?.nav?.trim() || 'catalog',
+  })
+  if (options?.fromDesignHub !== false) {
+    params.set(WORKSPACE_HUB_PARAM, WORKSPACE_HUB_VALUE)
+  }
+  if (options?.topic) {
+    params.set(WORKSPACE_TOPIC_PARAM, options.topic)
+  }
+  if (options?.design) {
+    params.set(WORKSPACE_DESIGN_PARAM, options.design)
+  }
+  return `/tenant-user/${tenant}/workspace?${params.toString()}`
+}
+
 /** Open or close a service instance detail via `?instance=`. */
 export function syncWorkspaceInstanceParam(
   setSearchParams: SetURLSearchParams,

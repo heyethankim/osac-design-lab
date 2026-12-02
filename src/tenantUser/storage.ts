@@ -29,28 +29,36 @@ const TENANT_USER_ACTIVE_NAV_KEY_PREFIX = 'bmaas-tenant-user-active-nav-'
 const TENANT_USER_INSTANCES_KEY_PREFIX = 'bmaas-tenant-user-instances-'
 
 export type TenantUserNavId =
+  | 'overview'
   | 'catalog'
   | 'services-baremetal'
   | 'services-clusters'
   | 'services-models'
   | 'services-virtual-machines'
   | 'projects-teams'
+  | 'storage-volumes'
   | 'networking-virtual-networks'
   | 'networking-subnets'
   | 'networking-security-groups'
   | 'networking-external-ip-pools'
+  | 'notifications'
   | 'secrets'
   | 'activity-log'
 
 const TENANT_USER_NAV_IDS: TenantUserNavId[] = [
+  'overview',
   'catalog',
   'services-baremetal',
   'services-clusters',
   'services-models',
   'services-virtual-machines',
   'projects-teams',
+  'storage-volumes',
   'networking-virtual-networks',
+  'networking-subnets',
+  'networking-security-groups',
   'networking-external-ip-pools',
+  'notifications',
   'secrets',
   'activity-log',
 ]
@@ -58,8 +66,7 @@ const TENANT_USER_NAV_IDS: TenantUserNavId[] = [
 const LEGACY_TENANT_USER_NAV_IDS: Record<string, TenantUserNavId> = {
   'my-instances': 'services-baremetal',
   services: 'services-baremetal',
-  'networking-subnets': 'networking-virtual-networks',
-  'networking-security-groups': 'networking-virtual-networks',
+  'administration-notifications': 'notifications',
 }
 
 function getSlugKey(prefix: string, slug: string): string {

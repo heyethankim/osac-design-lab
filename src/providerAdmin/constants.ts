@@ -21,6 +21,8 @@ export type ProviderAdminNavId =
   | 'infrastructure-hardware-inventory'
   | 'infrastructure-bmaas-templates'
   | 'administration-organizations'
+  | 'administration-quotas'
+  | 'administration-notifications'
   | 'administration-billing'
   | 'administration-rate-cards'
   | 'system'
@@ -53,6 +55,8 @@ export const PROVIDER_ADMIN_INFRASTRUCTURE_NAV_ITEMS: ProviderAdminNavItem[] = [
 
 export const PROVIDER_ADMIN_ADMINISTRATION_NAV_ITEMS: ProviderAdminNavItem[] = [
   { id: 'administration-organizations', label: 'Tenants' },
+  { id: 'administration-quotas', label: 'Quotas' },
+  { id: 'administration-notifications', label: 'Notifications' },
   { id: 'administration-billing', label: 'Billing' },
 ]
 

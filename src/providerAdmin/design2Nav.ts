@@ -8,6 +8,8 @@ const DESIGN2_LEAF_TO_WORKSPACE: Record<string, ProviderAdminNavId> = {
   'instance-types': 'catalog-instance-types',
   'disk-images': 'catalog-disk-images',
   tenants: 'administration-organizations',
+  quotas: 'administration-quotas',
+  notifications: 'administration-notifications',
   secrets: 'secrets',
   backends: 'storage-backends',
   tiers: 'storage-tiers',
@@ -62,7 +64,12 @@ export function isStorageDesign2NavId(navId: ProviderAdminNavId): boolean {
 }
 
 export function isAdministrationDesign2NavId(navId: ProviderAdminNavId): boolean {
-  return navId === 'administration-organizations' || navId === 'secrets'
+  return (
+    navId === 'administration-organizations' ||
+    navId === 'administration-quotas' ||
+    navId === 'administration-notifications' ||
+    navId === 'secrets'
+  )
 }
 
 export function isNetworkingDesign2NavId(navId: ProviderAdminNavId): boolean {

@@ -1,0 +1,340 @@
+import { useEffect, useMemo, useState } from 'react'
+import {
+  Button,
+  Card,
+  CardBody,
+  Content,
+  EmptyState,
+  EmptyStateBody,
+  FormSelect,
+  FormSelectOption,
+  Label,
+  SearchInput,
+  Switch,
+  Title,
+} from '@patternfly/react-core'
+import {
+  ActionsColumn,
+  Table,
+  Tbody,
+  Td,
+  Th,
+  Thead,
+  Tr,
+  type IAction,
+} from '@patternfly/react-table'
+import { CatalogFilterEmptyState } from '../catalog/CatalogFilterEmptyState'
+import { CatalogFilterResultsSummary } from '../catalog/CatalogFilterResultsSummary'
+import { CatalogSpecRowsList } from '../catalog/CatalogSpecRowsList'
+import {
+  NOTIFICATION_CARD_ICON,
+  renderInventoryCardIcon,
+} from '../catalog/inventoryCardIcons'
+import { ViewModeToggle } from '../catalog/CatalogViewToggle'
+import {
+  getAdministrationViewMode,
+  setAdministrationViewMode,
+  type ViewMode,
+} from '../../catalog/viewMode'
+import {
+  buildNotificationFilterParts,
+  channelLabel,
+  filterSubscriptions,
+  listSubscriptions,
+  scopeLabel,
+  unsubscribe,
+  updateSubscription,
+  type NotificationChannelFilter,
+  type NotificationStatusFilter,
+  type NotificationSubscription,
+  type SubscriptionOwner,
+} from '../../quotaNotifications/notificationsPrototype'
+
+type NotificationSubscriptionsHubProps = {
+  owner: SubscriptionOwner
+  onOpenDetails: (subscription: NotificationSubscription, options?: { edit?: boolean }) => void
+  /** Bump to refresh the table after create from the page wizard. */
+  refreshKey?: number
+}
+
+function channelLabelColor(channel: NotificationSubscription['channel']) {
+  if (channel === 'email') {
+    return 'blue' as const
+  }
+  if (channel === 'slack') {
+    return 'purple' as const
+  }
+  return 'grey' as const
+}
+
+function eventCountLabel(count: number): string {
+  return count === 1 ? '1 event' : `${count} events`
+}
+
+export function NotificationSubscriptionsHub({
+  owner,
+  onOpenDetails,
+  refreshKey = 0,
+}: NotificationSubscriptionsHubProps) {
+  const [subscriptions, setSubscriptions] = useState(() => listSubscriptions(owner))
+  const [searchValue, setSearchValue] = useState('')
+  const [selectedChannel, setSelectedChannel] = useState<NotificationChannelFilter>('all')
+  const [selectedStatus, setSelectedStatus] = useState<NotificationStatusFilter>('all')
+  const [viewMode, setViewMode] = useState<ViewMode>(() => getAdministrationViewMode())
+
+  useEffect(() => {
+    setSubscriptions(listSubscriptions(owner))
+  }, [owner, refreshKey])
+
+  const refresh = () => setSubscriptions(listSubscriptions(owner))
+
+  const handleToggle = (id: string, enabled: boolean) => {
+    updateSubscription(id, { enabled })
+    refresh()
+  }
+
+  const handleDelete = (id: string) => {
+    unsubscribe(id)
+    refresh()
+  }
+
+  const filteredSubscriptions = useMemo(
+    () => filterSubscriptions(subscriptions, searchValue, selectedChannel, selectedStatus),
+    [subscriptions, searchValue, selectedChannel, selectedStatus],
+  )
+
+  const filterDescriptionParts = useMemo(
+    () => buildNotificationFilterParts(searchValue, selectedChannel, selectedStatus),
+    [searchValue, selectedChannel, selectedStatus],
+  )
+
+  const clearAllFilters = () => {
+    setSearchValue('')
+    setSelectedChannel('all')
+    setSelectedStatus('all')
+  }
+
+  const handleViewModeChange = (mode: ViewMode) => {
+    setViewMode(mode)
+    setAdministrationViewMode(mode)
+  }
+
+  const getRowActions = (sub: NotificationSubscription): IAction[] => [
+    {
+      title: 'View details',
+      onClick: () => onOpenDetails(sub),
+    },
+    {
+      title: 'Edit',
+      onClick: () => onOpenDetails(sub, { edit: true }),
+    },
+    {
+      title: 'Delete',
+      isDanger: true,
+      onClick: () => handleDelete(sub.id),
+    },
+  ]
+
+  if (subscriptions.length === 0) {
+    return (
+      <EmptyState>
+        <Title headingLevel="h2" size="lg">
+          No notifications yet
+        </Title>
+        <EmptyStateBody>
+          Create one to route events to email, webhook, or Slack.
+        </EmptyStateBody>
+      </EmptyState>
+    )
+  }
+
+  return (
+    <div className="tenant-admin-notifications__hub">
+      <div className="catalog-view-toolbar">
+        <div className="catalog-view-toolbar__start">
+          <FormSelect
+            className="catalog-status-filter"
+            id="notifications-channel-filter"
+            value={selectedChannel}
+            onChange={(_event, value) => setSelectedChannel(value as NotificationChannelFilter)}
+            aria-label="Filter by channel"
+          >
+            <FormSelectOption value="all" label="All channels" />
+            <FormSelectOption value="email" label="Email" />
+            <FormSelectOption value="webhook" label="Webhook" />
+            <FormSelectOption value="slack" label="Slack" />
+          </FormSelect>
+          <FormSelect
+            className="catalog-status-filter"
+            id="notifications-status-filter"
+            value={selectedStatus}
+            onChange={(_event, value) => setSelectedStatus(value as NotificationStatusFilter)}
+            aria-label="Filter by status"
+          >
+            <FormSelectOption value="all" label="All statuses" />
+            <FormSelectOption value="active" label="Active" />
+            <FormSelectOption value="paused" label="Paused" />
+          </FormSelect>
+          <SearchInput
+            className="catalog-search"
+            placeholder="Search by name or target"
+            value={searchValue}
+            onChange={(_event, value) => setSearchValue(value)}
+            onClear={() => setSearchValue('')}
+            aria-label="Search notifications"
+          />
+        </div>
+        <ViewModeToggle
+          viewMode={viewMode}
+          onChange={handleViewModeChange}
+          idPrefix="notifications-view"
+          ariaLabel="Notifications view"
+        />
+      </div>
+
+      {filteredSubscriptions.length === 0 ? (
+        <CatalogFilterEmptyState
+          title="No notifications match your filters"
+          description="Try a different channel, status, or search term."
+          onClearFilters={clearAllFilters}
+        />
+      ) : viewMode === 'grid' ? (
+        <>
+          <CatalogFilterResultsSummary
+            filteredCount={filteredSubscriptions.length}
+            totalCount={subscriptions.length}
+            singular="notification"
+            filterParts={filterDescriptionParts}
+            onClearFilters={clearAllFilters}
+          />
+          <div className="catalog-card-grid catalog-card-grid--stable tenant-admin-administration__grid">
+            {filteredSubscriptions.map((sub) => (
+              <Card
+                key={sub.id}
+                isCompact={false}
+                className="tenant-admin-administration__card"
+              >
+                <CardBody>
+                  <div className="tenant-admin-administration__card-header">
+                    <span className="tenant-admin-administration__card-icon" aria-hidden>
+                      {renderInventoryCardIcon(NOTIFICATION_CARD_ICON)}
+                    </span>
+                    <div className="tenant-admin-administration__card-header-actions">
+                      <Label
+                        color={channelLabelColor(sub.channel)}
+                        isCompact
+                        className="tenant-admin-administration__card-label"
+                      >
+                        {channelLabel(sub.channel)}
+                      </Label>
+                      <ActionsColumn items={getRowActions(sub)} />
+                    </div>
+                  </div>
+                  <Button
+                    variant="link"
+                    isInline
+                    className="catalog-item-name-link"
+                    onClick={() => onOpenDetails(sub)}
+                  >
+                    {sub.name}
+                  </Button>
+                  <Content
+                    component="p"
+                    className="tenant-admin-administration__meta-cell tenant-admin-administration__card-email"
+                  >
+                    {sub.target}
+                  </Content>
+                  <CatalogSpecRowsList
+                    rows={[
+                      {
+                        label: 'Events',
+                        value: eventCountLabel(sub.events.length),
+                      },
+                      {
+                        label: 'Scope',
+                        value: scopeLabel(sub.scope, sub.projectNames),
+                      },
+                    ]}
+                    className="tenant-admin-administration__specs-list"
+                    rowClassName="tenant-admin-administration__spec-row"
+                    labelClassName="tenant-admin-administration__spec-label"
+                    valueClassName="tenant-admin-administration__spec-value"
+                  />
+                  <div className="notification-subscriptions-hub__card-status">
+                    <Switch
+                      id={`sub-enabled-card-${sub.id}`}
+                      aria-label={sub.enabled ? 'Active' : 'Paused'}
+                      label={sub.enabled ? 'Active' : 'Paused'}
+                      isChecked={sub.enabled}
+                      onChange={(_e, checked) => handleToggle(sub.id, checked)}
+                    />
+                  </div>
+                </CardBody>
+              </Card>
+            ))}
+          </div>
+        </>
+      ) : (
+        <div className="catalog-table-panel">
+          <CatalogFilterResultsSummary
+            filteredCount={filteredSubscriptions.length}
+            totalCount={subscriptions.length}
+            singular="notification"
+            filterParts={filterDescriptionParts}
+            onClearFilters={clearAllFilters}
+          />
+          <Table aria-label="Notifications" className="catalog-data-table">
+            <Thead>
+              <Tr>
+                <Th>Name</Th>
+                <Th>Channel & target</Th>
+                <Th>Events</Th>
+                <Th>Scope</Th>
+                <Th>Status</Th>
+                <Th screenReaderText="Actions" />
+              </Tr>
+            </Thead>
+            <Tbody>
+              {filteredSubscriptions.map((sub) => (
+                <Tr key={sub.id}>
+                  <Td dataLabel="Name">
+                    <Button
+                      variant="link"
+                      isInline
+                      className="catalog-table-name-link"
+                      onClick={() => onOpenDetails(sub)}
+                    >
+                      {sub.name}
+                    </Button>
+                  </Td>
+                  <Td dataLabel="Channel & target">
+                    <div className="notification-subscriptions-hub__target">
+                      <Label color={channelLabelColor(sub.channel)}>
+                        {channelLabel(sub.channel)}
+                      </Label>
+                      <code>{sub.target}</code>
+                    </div>
+                  </Td>
+                  <Td dataLabel="Events">{eventCountLabel(sub.events.length)}</Td>
+                  <Td dataLabel="Scope">{scopeLabel(sub.scope, sub.projectNames)}</Td>
+                  <Td dataLabel="Status">
+                    <Switch
+                      id={`sub-enabled-${sub.id}`}
+                      aria-label={sub.enabled ? 'Active' : 'Paused'}
+                      label={sub.enabled ? 'Active' : 'Paused'}
+                      isChecked={sub.enabled}
+                      onChange={(_e, checked) => handleToggle(sub.id, checked)}
+                    />
+                  </Td>
+                  <Td isActionCell>
+                    <ActionsColumn items={getRowActions(sub)} />
+                  </Td>
+                </Tr>
+              ))}
+            </Tbody>
+          </Table>
+        </div>
+      )}
+    </div>
+  )
+}

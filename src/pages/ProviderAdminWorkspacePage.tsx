@@ -21,6 +21,8 @@ import { ProviderAdminDataCentersPage } from './infrastructure/ProviderAdminData
 import { ProviderAdminHardwareInventoryPage } from './infrastructure/ProviderAdminHardwareInventoryPage'
 import { ProviderAdminBillingPage } from './ProviderAdminBillingPage'
 import { ProviderAdminOrganizationsPage } from './ProviderAdminOrganizationsPage'
+import { ProviderAdminNotificationsPage } from './ProviderAdminNotificationsPage'
+import { ProviderAdminQuotasPage } from './ProviderAdminQuotasPage'
 import { ProviderAdminRateCardsPage } from './ProviderAdminRateCardsPage'
 import { ProviderAdminExternalNetworksPage } from './infrastructure/ProviderAdminExternalNetworksPage'
 import { PlaceholderProviderAdminPage } from './PlaceholderProviderAdminPage'
@@ -323,6 +325,10 @@ export function ProviderAdminWorkspacePage() {
         return <TenantSecretsPage scope="provider" tenantSlug="" />
       case 'administration-organizations':
         return <ProviderAdminOrganizationsPage onNavigate={handleNavChange} />
+      case 'administration-quotas':
+        return <ProviderAdminQuotasPage />
+      case 'administration-notifications':
+        return <ProviderAdminNotificationsPage />
       case 'administration-billing':
         return <ProviderAdminBillingPage />
       case 'administration-rate-cards':

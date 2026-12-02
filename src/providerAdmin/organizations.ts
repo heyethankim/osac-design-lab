@@ -80,6 +80,8 @@ export type RegisteredOrganization = {
   billingAccountLinked?: boolean
   /** Billing onboarding state — separate from IdP setup. */
   tenantSetupStatus?: TenantSetupStatus
+  /** Quota profile assigned at register / edit (Small / Medium / Large / Unlimited). */
+  quotaProfileId?: 'small' | 'medium' | 'large' | 'unlimited' | 'custom'
   billingAccountId: string
   billingAccountName: string
   /**
@@ -165,6 +167,7 @@ export type OrganizationSetupNextAction = 'billing' | 'idp' | 'rbac'
 
 export const TENANT_ONBOARDING_STEPS = [
   { id: 'general', label: 'General' },
+  { id: 'quota', label: 'Quota' },
   { id: 'billing_account', label: 'Billing' },
   { id: 'review', label: 'Review' },
 ] as const

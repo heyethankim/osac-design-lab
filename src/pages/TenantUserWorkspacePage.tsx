@@ -2,7 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { syncWorkspaceCatalogItemParam, syncWorkspaceNavParam } from '../shared/workspaceNavUrl'
 import { useWorkspaceWizardWidth } from '../shared/useWorkspaceWizardWidth'
+import { TOPIC_QUOTA_MANAGEMENT } from '../designHub/topics'
 import { TenantShell } from '../components/tenant/TenantShell'
+import { PlaceholderTenantAdminPage } from './PlaceholderTenantAdminPage'
+import { TenantUserOverviewPage } from './tenant-user/TenantUserOverviewPage'
 import {
   DEMO_TENANT_DISPLAY_USER,
   DEMO_TENANT_LOGIN_EMAIL_USER,
@@ -41,10 +44,16 @@ import {
   updateTenantUserInstance,
   type TenantUserNavId,
 } from '../tenantUser/storage'
-import { TENANT_USER_NAV_ITEMS } from '../tenantShell/constants'
+import { TENANT_USER_NAV_ITEMS, type TenantNavItem } from '../tenantShell/constants'
+import {
+  getTenantUserDesign2NavItems,
+  getTenantUserDesign2PlaceholderCopy,
+  isTenantUserDesign2PlaceholderNavId,
+} from '../tenantUser/design2Nav'
 import { ProviderAdminExternalNetworksPage } from './infrastructure/ProviderAdminExternalNetworksPage'
 import { ProviderAdminVirtualNetworksPage } from './infrastructure/ProviderAdminVirtualNetworksPage'
 import { TenantUserActivityLogPage } from './tenant-user/TenantUserActivityLogPage'
+import { TenantUserNotificationsPage } from './tenant-user/TenantUserNotificationsPage'
 import { TenantSecretsPage } from './tenant/TenantSecretsPage'
 import { TenantUserCatalogPage } from './tenant-user/TenantUserCatalogPage'
 import { TenantUserInstancesPage } from './tenant-user/TenantUserInstancesPage'
@@ -65,14 +74,19 @@ import { TENANT_USER_PROJECTS_PAGE } from '../tenantUser/constants'
 
 function isTenantUserNavId(value: string | null): value is TenantUserNavId {
   return (
+    value === 'overview' ||
     value === 'catalog' ||
     value === 'services-baremetal' ||
     value === 'services-clusters' ||
     value === 'services-models' ||
     value === 'services-virtual-machines' ||
     value === 'projects-teams' ||
+    value === 'storage-volumes' ||
     value === 'networking-virtual-networks' ||
+    value === 'networking-subnets' ||
+    value === 'networking-security-groups' ||
     value === 'networking-external-ip-pools' ||
+    value === 'notifications' ||
     value === 'secrets' ||
     value === 'activity-log'
   )
@@ -126,8 +140,8 @@ function normalizeTenantUserNavParam(value: string | null): TenantUserNavId | nu
   if (value === 'my-instances' || value === 'services') {
     return 'services-baremetal'
   }
-  if (value === 'networking-subnets' || value === 'networking-security-groups') {
-    return 'networking-virtual-networks'
+  if (value === 'administration-notifications') {
+    return 'notifications'
   }
   return null
 }
@@ -266,6 +280,17 @@ export function TenantUserWorkspacePage() {
     syncWorkspaceNavParam(setSearchParams, getTenantUserActiveNav(tenantSlug), { replace: true })
   }, [isValidTenant, searchParams, setSearchParams, tenantSlug])
 
+  const topicId = searchParams.get('topic')?.trim()
+  const designParam = searchParams.get('design')?.trim()
+  const useDesign2Nav =
+    topicId === TOPIC_QUOTA_MANAGEMENT && (designParam === '2' || !designParam)
+  const navItems = useMemo((): TenantNavItem[] => {
+    if (useDesign2Nav) {
+      return getTenantUserDesign2NavItems()
+    }
+    return [...TENANT_USER_NAV_ITEMS]
+  }, [useDesign2Nav])
+
   const handleProjectScopeChange = useCallback(
     (scopeId: ProjectScopeId) => {
       setProjectScopeIdState(scopeId)
@@ -401,6 +426,18 @@ export function TenantUserWorkspacePage() {
   const lockedServiceId = getLockedServiceIdFromNav(activeNavId)
 
   const renderWorkspaceContent = () => {
+    if (useDesign2Nav && isTenantUserDesign2PlaceholderNavId(activeNavId)) {
+      const design2Placeholder = getTenantUserDesign2PlaceholderCopy(activeNavId)
+      if (design2Placeholder) {
+        return (
+          <PlaceholderTenantAdminPage
+            title={design2Placeholder.title}
+            description={design2Placeholder.description}
+          />
+        )
+      }
+    }
+
     switch (activeNavId) {
       case 'services-baremetal':
       case 'services-clusters':
@@ -478,10 +515,21 @@ export function TenantUserWorkspacePage() {
             }}
           />
         )
+      case 'notifications':
+        return <TenantUserNotificationsPage />
       case 'secrets':
         return <TenantSecretsPage tenantSlug={tenantSlug} />
       case 'activity-log':
         return <TenantUserActivityLogPage />
+      case 'overview':
+        return useDesign2Nav ? (
+          <TenantUserOverviewPage />
+        ) : (
+          <PlaceholderTenantAdminPage
+            title="Overview"
+            description="Your personal dashboard — a short tour of what you’ve got running and what’s available."
+          />
+        )
       case 'catalog':
       default:
         return (
@@ -511,7 +559,7 @@ export function TenantUserWorkspacePage() {
     <TenantShell
       role="tenant-user"
       displayName={displayName}
-      navItems={TENANT_USER_NAV_ITEMS}
+      navItems={navItems}
       showNavigation
       activeNavId={activeNavId}
       onNavChange={handleNavChange}

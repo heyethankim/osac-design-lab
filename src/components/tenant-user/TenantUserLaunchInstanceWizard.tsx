@@ -30,6 +30,7 @@ import {
   Modal,
   ModalVariant,
   Button,
+  Checkbox,
   Spinner,
   TextArea,
   TextInput,
@@ -134,6 +135,12 @@ import {
 } from '../../billing/m360RateLines'
 import { LaunchCostPanel } from '../billing/LaunchCostPanel'
 import { CatalogDiskImageValue } from '../catalog/CatalogDiskImageValue'
+import { createLaunchOptInSubscription } from '../../quotaNotifications/notificationsPrototype'
+import {
+  checkQuotaDeltaFits,
+  explainQuotaFailures,
+  parseVmInstanceTypeQuota,
+} from '../../quotaNotifications/quotaFoundation'
 import { useWizardLeaveConfirm } from '../shared/useWizardLeaveConfirm'
 import type { LaunchNetworkFieldKind } from '../../tenantUser/launchNetworking'
 
@@ -743,6 +750,16 @@ export function TenantUserLaunchInstanceWizard({
     }
 
     provisioningStartedRef.current = true
+
+    if (form.notifyOnReadyOrFailed) {
+      const resourceKind =
+        catalogItem.serviceId === 'cluster' ? 'cluster' : 'virtual-machine'
+      createLaunchOptInSubscription({
+        email: 'cmorgan@northsummitbank.com',
+        resourceName: form.instanceName.trim() || catalogItem.displayName,
+        resourceKind,
+      })
+    }
 
     const detailSpecRows = catalogDetailSpecRows
     const vmInstanceTypeParts = isVmCatalogItem
@@ -1452,10 +1469,28 @@ export function TenantUserLaunchInstanceWizard({
             }
             aria-label="Instance type"
           >
-            {VM_LAUNCH_INSTANCE_DEMO.instanceTypeOptions.map((option) => (
-              <FormSelectOption key={option} value={option} label={option} />
-            ))}
+            {VM_LAUNCH_INSTANCE_DEMO.instanceTypeOptions.map((option) => {
+              const delta = parseVmInstanceTypeQuota(option)
+              const fit = checkQuotaDeltaFits('project_ml-project', delta)
+              const reason = !fit.ok ? explainQuotaFailures(fit.failures) : ''
+              return (
+                <FormSelectOption
+                  key={option}
+                  value={option}
+                  isDisabled={!fit.ok}
+                  label={fit.ok ? option : `${option} — blocked (${reason})`}
+                />
+              )
+            })}
           </FormSelect>
+          <FormHelperText>
+            <HelperText>
+              <HelperTextItem>
+                Quota is checked before provisioning against the ml-project project, its parents, and
+                the tenant ceiling. Existing VMs are never removed when a limit is lowered.
+              </HelperTextItem>
+            </HelperText>
+          </FormHelperText>
         </FormGroup>
 
         <FormGroup label="Boot Disk Size (GiB)" fieldId="launch-vm-boot-disk" isRequired>
@@ -2426,6 +2461,17 @@ export function TenantUserLaunchInstanceWizard({
             {LAUNCH_INSTANCE_WIZARD_DEMO.reviewProvisioningNote}
           </Content>
         </Alert>
+
+        <Checkbox
+          id="launch-notify-ready-failed"
+          className="tenant-user-launch-wizard__notify-opt-in"
+          label="Email me when this resource is ready or fails"
+          description="Creates a personal email notification for this launch. Digests are not supported."
+          isChecked={form.notifyOnReadyOrFailed}
+          onChange={(_e, checked) =>
+            setForm((current) => ({ ...current, notifyOnReadyOrFailed: checked }))
+          }
+        />
       </div>
     )
   }

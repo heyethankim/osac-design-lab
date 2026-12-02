@@ -3,10 +3,8 @@ import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { BarsIcon } from '@patternfly/react-icons/dist/esm/icons/bars-icon'
 import { CogIcon } from '@patternfly/react-icons/dist/esm/icons/cog-icon'
-import { OutlinedQuestionCircleIcon } from '@patternfly/react-icons/dist/esm/icons/outlined-question-circle-icon'
 import { UserIcon } from '@patternfly/react-icons/dist/esm/icons/user-icon'
 import {
-  Button,
   Divider,
   Dropdown,
   DropdownItem,
@@ -55,6 +53,8 @@ import { TOPIC_TENANT_CONTEXT_SWITCHER } from '../../designHub/topics'
 import { clearProviderOnboardingState } from '../../providerSetup/storage'
 import type { WorkspaceTransition } from '../../providerAdmin/workspace'
 import { getWorkspaceTopicParam } from '../../shared/workspaceNavUrl'
+import { NotificationCenter } from '../quotaNotifications/NotificationCenter'
+import { MastheadHelpMenu } from '../shared/MastheadHelpMenu'
 import { UserPreferencesModal } from '../shared/UserPreferencesModal'
 import { TenantContextSwitcher } from './TenantContextSwitcher'
 import { VertexaCloudMastheadLogo } from './VertexaCloudMastheadLogo'
@@ -96,6 +96,7 @@ export function ProviderAdminShell({
   const [searchParams] = useSearchParams()
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
   const [isPreferencesModalOpen, setIsPreferencesModalOpen] = useState(false)
+  const [, setIsNotificationDrawerExpanded] = useState(false)
   const isDesign2 = design === '2'
   const topicId = getWorkspaceTopicParam(searchParams)
   const showTenantContextSwitcher = isDesign2 && topicId === TOPIC_TENANT_CONTEXT_SWITCHER
@@ -133,65 +134,72 @@ export function ProviderAdminShell({
         )}
 
         <Toolbar ouiaId="provider-admin-masthead-utilities" className="provider-admin-masthead-utilities">
-          <ToolbarContent alignItems="center">
-            <ToolbarGroup
-              align={{ default: 'alignEnd' }}
-              variant="action-group-plain"
-              gap={{ default: 'gapSm' }}
-            >
-              <ToolbarItem>
-                <Button variant="plain" aria-label="Help">
-                  <OutlinedQuestionCircleIcon />
-                </Button>
-              </ToolbarItem>
-              <ToolbarItem>
-                <Dropdown
-                  isOpen={isUserMenuOpen}
-                  onOpenChange={setIsUserMenuOpen}
-                  onSelect={() => setIsUserMenuOpen(false)}
-                  popperProps={{ position: 'right' }}
-                  toggle={(toggleRef) => (
-                    <MenuToggle
-                      ref={toggleRef}
-                      isExpanded={isUserMenuOpen}
-                      onClick={() => setIsUserMenuOpen((open) => !open)}
-                      icon={<UserIcon />}
-                      className="provider-admin-masthead-account-toggle"
-                      aria-label="Alex Johnson, Provider Admin"
-                    >
-                      <span className="provider-admin-masthead-account">
-                        <span className="provider-admin-masthead-account__name">Alex Johnson</span>
-                        <Label color="grey" isCompact className="provider-admin-masthead-account__role">
-                          Provider Admin
-                        </Label>
-                      </span>
-                    </MenuToggle>
-                  )}
-                >
-                  <DropdownList>
-                    <DropdownItem
-                      value="user-preferences"
-                      icon={<CogIcon />}
-                      onClick={() => {
-                        setIsUserMenuOpen(false)
-                        setIsPreferencesModalOpen(true)
-                      }}
-                    >
-                      User preferences
-                    </DropdownItem>
-                    <Divider />
-                    <DropdownItem
-                      value="logout"
-                      onClick={() => {
-                        clearProviderOnboardingState()
-                        navigate('/')
-                      }}
-                    >
-                      Log out
-                    </DropdownItem>
-                  </DropdownList>
-                </Dropdown>
-              </ToolbarItem>
+          <ToolbarContent>
+            <ToolbarGroup align={{ default: 'alignEnd' }}>
+              <ToolbarGroup variant="action-group-plain">
+                <ToolbarItem>
+                  <NotificationCenter
+                    persona="provider-admin"
+                    onExpandedChange={setIsNotificationDrawerExpanded}
+                    onNavigate={(navTarget) =>
+                      onNavChange?.(navTarget as ProviderAdminNavId)
+                    }
+                  />
+                </ToolbarItem>
+                <ToolbarItem>
+                  <MastheadHelpMenu persona="provider-admin" />
+                </ToolbarItem>
+              </ToolbarGroup>
+              <ToolbarGroup>
+                <ToolbarItem>
+                  <Dropdown
+                    isOpen={isUserMenuOpen}
+                    onOpenChange={setIsUserMenuOpen}
+                    onSelect={() => setIsUserMenuOpen(false)}
+                    popperProps={{ position: 'right' }}
+                    toggle={(toggleRef) => (
+                      <MenuToggle
+                        ref={toggleRef}
+                        isExpanded={isUserMenuOpen}
+                        onClick={() => setIsUserMenuOpen((open) => !open)}
+                        icon={<UserIcon />}
+                        className="provider-admin-masthead-account-toggle"
+                        aria-label="Alex Johnson, Provider Admin"
+                      >
+                        <span className="provider-admin-masthead-account">
+                          <span className="provider-admin-masthead-account__name">Alex Johnson</span>
+                          <Label color="grey" isCompact className="provider-admin-masthead-account__role">
+                            Provider Admin
+                          </Label>
+                        </span>
+                      </MenuToggle>
+                    )}
+                  >
+                    <DropdownList>
+                      <DropdownItem
+                        value="user-preferences"
+                        icon={<CogIcon />}
+                        onClick={() => {
+                          setIsUserMenuOpen(false)
+                          setIsPreferencesModalOpen(true)
+                        }}
+                      >
+                        User preferences
+                      </DropdownItem>
+                      <Divider />
+                      <DropdownItem
+                        value="logout"
+                        onClick={() => {
+                          clearProviderOnboardingState()
+                          navigate('/')
+                        }}
+                      >
+                        Log out
+                      </DropdownItem>
+                    </DropdownList>
+                  </Dropdown>
+                </ToolbarItem>
+              </ToolbarGroup>
             </ToolbarGroup>
           </ToolbarContent>
         </Toolbar>
