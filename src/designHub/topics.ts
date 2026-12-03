@@ -137,7 +137,7 @@ export const DESIGN_HUB_TOPIC_OPTIONS: Record<string, readonly DesignHubOption[]
       key: 'provider-admin',
       label: 'Provider Admin',
       to: buildProviderWorkspacePath({
-        nav: 'administration-quotas',
+        nav: 'administration-notifications',
         topic: TOPIC_QUOTA_MANAGEMENT,
         design: '2',
       }),

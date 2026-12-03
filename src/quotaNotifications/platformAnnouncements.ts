@@ -1,6 +1,6 @@
 /**
  * Provider Admin platform announcements — broadcast maintenance / system alerts
- * into every persona's in-console notification inbox.
+ * into Tenant Admin and Tenant User in-console inboxes (not the PA drawer).
  */
 
 import { storageClearKey, storageGet, storageSet } from './demoStorage'

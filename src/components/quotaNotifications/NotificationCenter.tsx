@@ -57,18 +57,21 @@ function inboxItemsForPersona(persona: NotificationPersona): DemoNotification[] 
   const personaItems = DEMO_NOTIFICATIONS.filter((item) => item.persona === persona).map(
     (item) => ({ ...item }),
   )
-  // Platform announcements broadcast to every persona's inbox.
+
+  // Provider Admin authors platform announcements on Notifications — keep the PA
+  // drawer ops/capacity-only so it does not mirror tenant inboxes.
+  if (persona === 'provider-admin') {
+    return personaItems
+  }
+
+  // Tenants receive broadcasts; role-specific alerts stay first so PA/TA/TU drawers differ.
   const broadcasts = announcementsAsInboxItems().map((item) => ({
     ...item,
     persona,
     navTarget:
-      persona === 'provider-admin'
-        ? 'administration-notifications'
-        : persona === 'tenant-admin'
-          ? 'overview'
-          : 'overview',
+      persona === 'tenant-admin' ? 'administration-notifications' : 'notifications',
   }))
-  return [...broadcasts, ...personaItems]
+  return [...personaItems, ...broadcasts]
 }
 
 function severityVariant(
