@@ -33,10 +33,61 @@ type NotificationCenterProps = {
   onExpandedChange?: (isExpanded: boolean) => void
 }
 
-function announcementsAsInboxItems(): DemoNotification[] {
+/** Never deep-link the drawer to Overview — every persona has a concrete destination. */
+function notificationsPageForPersona(persona: NotificationPersona): string {
+  switch (persona) {
+    case 'provider-admin':
+    case 'tenant-admin':
+      return 'administration-notifications'
+    case 'tenant-user':
+      return 'notifications'
+  }
+}
+
+function sanitizeNotificationNavTarget(
+  persona: NotificationPersona,
+  navTarget: string,
+): string {
+  const trimmed = navTarget.trim()
+  if (!trimmed || trimmed === 'overview') {
+    return notificationsPageForPersona(persona)
+  }
+
+  // Map short aliases to each persona's real workspace nav ids.
+  // Tenant Admin has no bare `notifications` route — that id falls through to Overview.
+  if (persona === 'tenant-admin') {
+    if (trimmed === 'notifications') {
+      return 'administration-notifications'
+    }
+    if (trimmed === 'quotas') {
+      return 'administration-quotas'
+    }
+  }
+  if (persona === 'provider-admin') {
+    if (trimmed === 'notifications') {
+      return 'administration-notifications'
+    }
+    if (trimmed === 'quotas') {
+      return 'administration-quotas'
+    }
+    if (trimmed.startsWith('services-')) {
+      return 'catalog'
+    }
+  }
+  if (persona === 'tenant-user' && trimmed === 'administration-notifications') {
+    return 'notifications'
+  }
+
+  return trimmed
+}
+
+function announcementsAsInboxItems(
+  persona: Exclude<NotificationPersona, 'provider-admin'>,
+): DemoNotification[] {
+  const navTarget = notificationsPageForPersona(persona)
   return listPlatformAnnouncements().map((announcement) => ({
     id: announcement.id,
-    persona: 'provider-admin',
+    persona,
     severity:
       announcement.severity === 'critical'
         ? 'critical'
@@ -48,14 +99,17 @@ function announcementsAsInboxItems(): DemoNotification[] {
     timestamp: announcement.timestampLabel,
     attentionNeeded: announcement.severity !== 'info',
     unread: true,
-    actionLabel: 'View details',
-    navTarget: 'overview',
+    actionLabel: 'Open Notifications',
+    navTarget,
   }))
 }
 
 function inboxItemsForPersona(persona: NotificationPersona): DemoNotification[] {
   const personaItems = DEMO_NOTIFICATIONS.filter((item) => item.persona === persona).map(
-    (item) => ({ ...item }),
+    (item) => ({
+      ...item,
+      navTarget: sanitizeNotificationNavTarget(persona, item.navTarget),
+    }),
   )
 
   // Provider Admin authors platform announcements on Notifications — keep the PA
@@ -64,14 +118,8 @@ function inboxItemsForPersona(persona: NotificationPersona): DemoNotification[] 
     return personaItems
   }
 
-  // Tenants receive broadcasts; role-specific alerts stay first so PA/TA/TU drawers differ.
-  const broadcasts = announcementsAsInboxItems().map((item) => ({
-    ...item,
-    persona,
-    navTarget:
-      persona === 'tenant-admin' ? 'administration-notifications' : 'notifications',
-  }))
-  return [...personaItems, ...broadcasts]
+  // Tenants receive broadcasts; deep-link to that role's Notifications page.
+  return [...personaItems, ...announcementsAsInboxItems(persona)]
 }
 
 function severityVariant(
@@ -195,7 +243,7 @@ export function NotificationCenter({
       ),
     )
     setIsOpen(false)
-    onNavigate?.(item.navTarget)
+    onNavigate?.(sanitizeNotificationNavTarget(persona, item.navTarget))
   }
 
   const renderList = (list: DemoNotification[], isHidden: boolean) => (
@@ -262,13 +310,7 @@ export function NotificationCenter({
                       isInline
                       onClick={() => {
                         handleOpenChange(false)
-                        onNavigate(
-                          persona === 'provider-admin'
-                            ? 'administration-notifications'
-                            : persona === 'tenant-admin'
-                              ? 'administration-notifications'
-                              : 'notifications',
-                        )
+                        onNavigate(notificationsPageForPersona(persona))
                       }}
                     >
                       Configure notifications

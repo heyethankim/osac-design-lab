@@ -117,6 +117,14 @@ function normalizeTenantAdminNavParam(value: string | null): TenantAdminNavId | 
   if (isTenantAdminNavId(value)) {
     return value
   }
+  // Drawer / deep-link aliases — bare ids are not Tenant Admin routes and would
+  // otherwise fall through the workspace switch to Overview.
+  if (value === 'notifications') {
+    return 'administration-notifications'
+  }
+  if (value === 'quotas') {
+    return 'administration-quotas'
+  }
   if (value === 'administrators') {
     return 'administration-roles'
   }
@@ -297,7 +305,12 @@ export function TenantAdminWorkspacePage() {
   }
 
   const handleNavChange = (navId: string) => {
-    const nextNavId = navId as TenantAdminNavId
+    const nextNavId =
+      normalizeTenantAdminNavParam(navId) ??
+      (isTenantAdminNavId(navId) ? navId : null)
+    if (!nextNavId) {
+      return
+    }
     setActiveNavId(nextNavId)
     setTenantActiveNav(tenant, nextNavId)
     setNavContentKey((current) => current + 1)

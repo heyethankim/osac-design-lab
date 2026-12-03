@@ -601,8 +601,8 @@ export const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
     timestamp: '3 hr ago',
     attentionNeeded: false,
     unread: true,
-    actionLabel: 'View events',
-    navTarget: 'overview',
+    actionLabel: 'Open Catalog',
+    navTarget: 'catalog',
   },
   // Tenant Admin — tenant ceiling + team delivery channels.
   {
@@ -615,7 +615,7 @@ export const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
     timestamp: '8 min ago',
     attentionNeeded: true,
     unread: true,
-    actionLabel: 'View quota',
+    actionLabel: 'Open Quotas',
     navTarget: 'administration-quotas',
   },
   {
@@ -628,7 +628,7 @@ export const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
     timestamp: '22 min ago',
     attentionNeeded: true,
     unread: true,
-    actionLabel: 'Request increase',
+    actionLabel: 'Open Quotas',
     navTarget: 'administration-quotas',
   },
   {
@@ -641,7 +641,7 @@ export const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
     timestamp: '2 hr ago',
     attentionNeeded: false,
     unread: false,
-    actionLabel: 'Open cluster',
+    actionLabel: 'Open Clusters',
     navTarget: 'services-clusters',
   },
   // Tenant User — project usage + personal channels.
@@ -654,8 +654,8 @@ export const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
     timestamp: '5 min ago',
     attentionNeeded: true,
     unread: true,
-    actionLabel: 'View usage',
-    navTarget: 'overview',
+    actionLabel: 'Open project',
+    navTarget: 'projects-teams',
   },
   {
     id: 'tu-blocked',
@@ -667,8 +667,8 @@ export const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
     timestamp: '18 min ago',
     attentionNeeded: true,
     unread: true,
-    actionLabel: 'View overview',
-    navTarget: 'overview',
+    actionLabel: 'Open Virtual machines',
+    navTarget: 'services-virtual-machines',
   },
   {
     id: 'tu-vm',
