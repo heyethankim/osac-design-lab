@@ -431,7 +431,7 @@ export const providerAdminNavDesign2: PersonaNavConfig = {
           id: 'notifications',
           label: 'Notifications',
           description:
-            'Broadcast platform maintenance and system alerts across the entire system.',
+            'Configure platform monitoring rules and send one-time maintenance broadcasts.',
         },
         {
           id: 'secrets',
@@ -609,7 +609,7 @@ export const tenantAdminNavDesign2: PersonaNavConfig = {
           id: 'notifications',
           label: 'Notifications',
           description:
-            'Configure team email and webhook notifications and delivery for resource events.',
+            'Configure team email and webhook notification rules for resource events.',
         },
         {
           id: 'secrets',
@@ -722,7 +722,7 @@ export const tenantUserNavDesign2: PersonaNavConfig = {
           id: 'notifications',
           label: 'Notifications',
           description:
-            'Personal email, webhook, and Slack notifications for resources you care about.',
+            'Personal email, webhook, and Slack notification rules for resources you care about.',
         },
         {
           id: 'secrets',

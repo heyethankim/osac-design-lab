@@ -34,12 +34,13 @@ import { KubernetesResourceNameField } from '../shared/KubernetesResourceNameHel
 import { isValidKubernetesResourceName } from '../../shared/kubernetesResourceName'
 import { DEMO_TENANT_PROJECT_NAME } from '../../tenantAdmin/projects'
 import {
-  EVENT_TOPIC_GROUPS,
   HIGH_FREQUENCY_EVENTS,
   channelLabel,
   createSubscription,
+  eventTopicGroupsFor,
   groupSelectedEvents,
   listNotificationProjectOptions,
+  listSubscriptions,
   sampleWebhookPayload,
   scopeLabel,
   sendTestNotification,
@@ -55,7 +56,7 @@ import { NETWORK_INVENTORY_CREATE_REVIEW_STEP } from '../../networking/networkIn
 const PROJECT_OPTIONS = listNotificationProjectOptions()
 
 const CREATE_NOTIFICATION_STEPS = [
-  { id: 'delivery', label: 'Delivery' },
+  { id: 'general', label: 'General' },
   { id: 'events', label: 'Events' },
   { id: 'scope', label: 'Scope' },
   NETWORK_INVENTORY_CREATE_REVIEW_STEP,
@@ -97,6 +98,17 @@ type ScopeOption = {
 }
 
 function scopeOptionsFor(owner: SubscriptionOwner): ScopeOption[] {
+  if (owner === 'provider-admin') {
+    return [
+      {
+        id: 'platform',
+        title: 'Entire platform',
+        description: 'All tenants and platform-level events.',
+        icon: <RhStandardOfficeIcon />,
+      },
+    ]
+  }
+
   if (owner === 'tenant-admin') {
     return [
       {
@@ -143,6 +155,22 @@ type CreateSubscriptionWizardProps = {
 }
 
 function createDefaults(owner: SubscriptionOwner, defaultEmail: string) {
+  if (owner === 'provider-admin') {
+    return {
+      name: 'platform-capacity-alerts',
+      channel: 'email' as NotificationChannel,
+      target: defaultEmail,
+      secret: '',
+      events: [
+        'capacity.pool_warning',
+        'quota.increase_requested',
+        'tenant.onboarding_failed',
+      ] as EventTriggerId[],
+      scope: 'platform' as SubscriptionScope,
+      projectNames: [] as string[],
+    }
+  }
+
   if (owner === 'tenant-admin') {
     return {
       name: 'team-quota-cluster-alerts',
@@ -169,6 +197,26 @@ function createDefaults(owner: SubscriptionOwner, defaultEmail: string) {
     scope: 'resources_i_created' as SubscriptionScope,
     projectNames: [DEMO_TENANT_PROJECT_NAME] as string[],
   }
+}
+
+function recentDestinationsFor(owner: SubscriptionOwner, channel: NotificationChannel): string[] {
+  const seen = new Set<string>()
+  const destinations: string[] = []
+  for (const subscription of listSubscriptions(owner)) {
+    if (subscription.channel !== channel) {
+      continue
+    }
+    const value = subscription.target.trim()
+    if (!value || seen.has(value)) {
+      continue
+    }
+    seen.add(value)
+    destinations.push(value)
+    if (destinations.length >= 3) {
+      break
+    }
+  }
+  return destinations
 }
 
 function SelectableChoiceCard({
@@ -240,6 +288,7 @@ export function CreateSubscriptionWizard({
 }: CreateSubscriptionWizardProps) {
   const isEdit = Boolean(initial)
   const defaults = createDefaults(owner, defaultEmail)
+  const eventTopicGroups = eventTopicGroupsFor(owner)
   const [name, setName] = useState(initial?.name ?? defaults.name)
   const [channel, setChannel] = useState<NotificationChannel>(initial?.channel ?? defaults.channel)
   const [target, setTarget] = useState(initial?.target ?? defaults.target)
@@ -248,6 +297,10 @@ export function CreateSubscriptionWizard({
   const [scope, setScope] = useState<SubscriptionScope>(initial?.scope ?? defaults.scope)
   const [projectNames, setProjectNames] = useState<string[]>(
     initial?.projectNames ?? defaults.projectNames,
+  )
+  const recentDestinations = useMemo(
+    () => recentDestinationsFor(owner, channel).filter((value) => value !== target.trim()),
+    [owner, channel, target],
   )
   const [isProjectSelectOpen, setIsProjectSelectOpen] = useState(false)
   const [testMessage, setTestMessage] = useState<string | null>(null)
@@ -332,7 +385,7 @@ export function CreateSubscriptionWizard({
   }
 
   const renderStepContent = (stepId: string) => {
-    if (stepId === 'delivery') {
+    if (stepId === 'general') {
       return (
         <Form className="notification-subscription-wizard__form">
           <FormGroup label="Name" isRequired fieldId="sub-name">
@@ -378,6 +431,34 @@ export function CreateSubscriptionWizard({
                 setTestMessage(null)
               }}
             />
+            <HelperText>
+              <HelperTextItem>
+                Destination is configured per rule for v1. Reusable named channels are planned for a
+                later release.
+              </HelperTextItem>
+            </HelperText>
+            {recentDestinations.length > 0 ? (
+              <div className="notification-subscription-wizard__recent-destinations">
+                <Content component="p" className="notification-subscription-wizard__recent-lede">
+                  Recent destinations
+                </Content>
+                <div className="notification-subscription-wizard__recent-list">
+                  {recentDestinations.map((destination) => (
+                    <Button
+                      key={destination}
+                      variant="link"
+                      isInline
+                      onClick={() => {
+                        setTarget(destination)
+                        setTestMessage(null)
+                      }}
+                    >
+                      {destination}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </FormGroup>
           {channel !== 'email' ? (
             <FormGroup label="Optional secret / auth header" fieldId="sub-secret">
@@ -427,7 +508,7 @@ export function CreateSubscriptionWizard({
           <Content component="p" className="notification-subscription-wizard__step-lede">
             Choose what you want to hear about.
           </Content>
-          {EVENT_TOPIC_GROUPS.map((group) => (
+          {eventTopicGroups.map((group) => (
             <FormGroup key={group.id} label={group.label} fieldId={`sub-events-${group.id}`}>
               <div
                 className="notification-subscription-wizard__event-list"
@@ -626,7 +707,7 @@ export function CreateSubscriptionWizard({
   }
 
   const getStepFooter = (stepId: string) => {
-    if (stepId === 'delivery') {
+    if (stepId === 'general') {
       return { isNextDisabled: !isDeliveryValid }
     }
     if (stepId === 'events') {
@@ -637,7 +718,7 @@ export function CreateSubscriptionWizard({
     }
     if (stepId === 'review') {
       return {
-        nextButtonText: isEdit ? 'Save' : 'Create notification',
+        nextButtonText: isEdit ? 'Save' : 'Create notification rule',
         onNext: handleFinish,
         isNextDisabled: !isDeliveryValid || !isEventsValid || !isScopeValid,
       }
@@ -651,7 +732,7 @@ export function CreateSubscriptionWizard({
         isOpen={isOpen}
         presentation="page"
         parentLabel={parentLabel}
-        title={isEdit ? 'Edit notification' : 'Create notification'}
+        title={isEdit ? 'Edit notification rule' : 'Create notification rule'}
         titleId="create-notification-wizard-title"
         steps={CREATE_NOTIFICATION_STEPS}
         renderStepContent={renderStepContent}

@@ -97,7 +97,7 @@ export function TenantUserNotificationsPage() {
             className="provider-admin-workspace-page__action"
             onClick={openCreate}
           >
-            Create notification
+            Create notification rule
           </Button>
         }
       />

@@ -313,7 +313,7 @@ export function NotificationCenter({
                         onNavigate(notificationsPageForPersona(persona))
                       }}
                     >
-                      Configure notifications
+                      Manage notifications
                     </Button>
                   ) : null}
                 </NotificationDrawerHeader>

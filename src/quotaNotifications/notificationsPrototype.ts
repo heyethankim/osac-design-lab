@@ -24,6 +24,9 @@ export type EventTriggerId =
   | 'quota.threshold_warning'
   | 'quota.exceeded'
   | 'system.health_alert'
+  | 'tenant.onboarding_failed'
+  | 'quota.increase_requested'
+  | 'capacity.pool_warning'
 
 export type EventTopic = {
   id: EventTriggerId
@@ -109,6 +112,36 @@ export const EVENT_TOPIC_GROUPS: readonly EventTopicGroup[] = [
   },
 ]
 
+/** Platform-level events available to Cloud Provider Admin notification rules. */
+export const PLATFORM_EVENT_TOPIC_GROUPS: readonly EventTopicGroup[] = [
+  {
+    id: 'platform',
+    label: 'Platform monitoring',
+    topics: [
+      {
+        id: 'tenant.onboarding_failed',
+        title: 'Tenant onboarding failed',
+        description: 'An organization failed to complete onboarding.',
+      },
+      {
+        id: 'quota.increase_requested',
+        title: 'Quota increase requested',
+        description: 'A tenant requested additional quota.',
+      },
+      {
+        id: 'capacity.pool_warning',
+        title: 'Capacity pool warning',
+        description: 'A cluster capacity pool is above 90% utilization.',
+      },
+      {
+        id: 'system.health_alert',
+        title: 'Health alert',
+        description: 'Platform health needs attention.',
+      },
+    ],
+  },
+]
+
 export type EventTriggerGroup = {
   id: string
   label: string
@@ -124,21 +157,32 @@ export const EVENT_TRIGGER_GROUPS: readonly EventTriggerGroup[] = EVENT_TOPIC_GR
 )
 
 export const EVENT_TRIGGER_LABELS: Record<EventTriggerId, string> = Object.fromEntries(
-  EVENT_TOPIC_GROUPS.flatMap((group) =>
+  [...EVENT_TOPIC_GROUPS, ...PLATFORM_EVENT_TOPIC_GROUPS].flatMap((group) =>
     group.topics.map((topic) => [topic.id, topic.title]),
   ),
 ) as Record<EventTriggerId, string>
 
-/** Selected events grouped under Virtual machines / Clusters / Quota & health. */
+/** Selected events grouped under catalog sections (tenant or platform). */
 export function groupSelectedEvents(
   eventIds: readonly EventTriggerId[],
 ): Array<{ id: string; label: string; topics: EventTopic[] }> {
   const selected = new Set(eventIds)
-  return EVENT_TOPIC_GROUPS.map((group) => ({
-    id: group.id,
-    label: group.label,
-    topics: group.topics.filter((topic) => selected.has(topic.id)),
-  })).filter((group) => group.topics.length > 0)
+  const groups = [...EVENT_TOPIC_GROUPS, ...PLATFORM_EVENT_TOPIC_GROUPS]
+  const seen = new Set<string>()
+  return groups
+    .filter((group) => {
+      if (seen.has(group.id)) {
+        return false
+      }
+      seen.add(group.id)
+      return true
+    })
+    .map((group) => ({
+      id: group.id,
+      label: group.label,
+      topics: group.topics.filter((topic) => selected.has(topic.id)),
+    }))
+    .filter((group) => group.topics.length > 0)
 }
 
 /** High-frequency events that warrant an anti-fatigue note. */
@@ -148,12 +192,17 @@ export const HIGH_FREQUENCY_EVENTS: ReadonlySet<EventTriggerId> = new Set([
 ])
 
 export type SubscriptionScope =
+  | 'platform'
   | 'tenant'
   | 'project'
   | 'resources_i_created'
   | 'all_team_resources'
 
-export type SubscriptionOwner = 'tenant-admin' | 'tenant-user'
+export type SubscriptionOwner = 'provider-admin' | 'tenant-admin' | 'tenant-user'
+
+export function eventTopicGroupsFor(owner: SubscriptionOwner): readonly EventTopicGroup[] {
+  return owner === 'provider-admin' ? PLATFORM_EVENT_TOPIC_GROUPS : EVENT_TOPIC_GROUPS
+}
 
 export type NotificationSubscription = {
   id: string
@@ -193,7 +242,7 @@ export type DeliveryAttempt = {
   at: string
 }
 
-const SUBS_KEY = 'osac.notifications.subscriptions.v7'
+const SUBS_KEY = 'osac.notifications.subscriptions.v8'
 
 /** Demo tenant used by the Notifications hub/wizard project picker. */
 export const NOTIFICATIONS_DEMO_TENANT_SLUG = 'northsummit'
@@ -241,6 +290,17 @@ export function resetNotificationSubscriptionsStore(): void {
 }
 
 const DEMO_SUBSCRIPTIONS: NotificationSubscription[] = [
+  {
+    id: 'sub-platform-capacity',
+    name: 'platform-capacity-alerts',
+    channel: 'email',
+    target: 'ops@cloud-provider.example',
+    events: ['capacity.pool_warning', 'quota.increase_requested', 'tenant.onboarding_failed'],
+    scope: 'platform',
+    enabled: true,
+    owner: 'provider-admin',
+    createdAt: '2026-11-19T16:00:00Z',
+  },
   {
     id: 'sub-prod-cluster',
     name: 'prod-cluster-alerts',
@@ -459,6 +519,8 @@ export function listNotificationProjectOptions(
 
 export function scopeLabel(scope: SubscriptionScope, projectNames?: string[]): string {
   switch (scope) {
+    case 'platform':
+      return 'Entire platform'
     case 'tenant':
       return 'Entire tenant'
     case 'project': {
@@ -487,13 +549,20 @@ export function sampleWebhookPayload(event: EventTriggerId = 'vm.provisioned'): 
     {
       type: event,
       resource: {
-        kind: event.startsWith('cluster') ? 'cluster' : event.startsWith('quota') ? 'quota' : 'virtual-machine',
+        kind: event.startsWith('cluster') || event.startsWith('capacity')
+          ? 'cluster'
+          : event.startsWith('quota') || event.startsWith('tenant')
+            ? 'quota'
+            : 'virtual-machine',
         name: 'payments-api-01',
         namespace: 'payments',
       },
       tenant: 'northsummit',
       occurredAt: '2026-12-01T17:00:00Z',
-      status: event.endsWith('failed') || event.includes('exceeded') ? 'Failed' : 'Succeeded',
+      status:
+        event.endsWith('failed') || event.includes('exceeded') || event.includes('warning')
+          ? 'Failed'
+          : 'Succeeded',
     },
     null,
     2,

@@ -12,6 +12,7 @@ import {
   SearchInput,
   Switch,
   Title,
+  Tooltip,
 } from '@patternfly/react-core'
 import {
   ActionsColumn,
@@ -69,6 +70,31 @@ function channelLabelColor(channel: NotificationSubscription['channel']) {
 
 function eventCountLabel(count: number): string {
   return count === 1 ? '1 event' : `${count} events`
+}
+
+const RULE_STATUS_TOOLTIP =
+  'Controls whether this rule evaluates incoming events and sends alerts.'
+
+function RuleStatusSwitch({
+  id,
+  enabled,
+  onToggle,
+}: {
+  id: string
+  enabled: boolean
+  onToggle: (enabled: boolean) => void
+}) {
+  return (
+    <Tooltip content={RULE_STATUS_TOOLTIP}>
+      <Switch
+        id={id}
+        aria-label={enabled ? 'Active' : 'Paused'}
+        label={enabled ? 'Active' : 'Paused'}
+        isChecked={enabled}
+        onChange={(_event, checked) => onToggle(checked)}
+      />
+    </Tooltip>
+  )
 }
 
 export function NotificationSubscriptionsHub({
@@ -139,10 +165,10 @@ export function NotificationSubscriptionsHub({
     return (
       <EmptyState>
         <Title headingLevel="h2" size="lg">
-          No notifications yet
+          No notification rules yet
         </Title>
         <EmptyStateBody>
-          Create one to route events to email, webhook, or Slack.
+          Create a rule to route events to email, webhook, or Slack.
         </EmptyStateBody>
       </EmptyState>
     )
@@ -181,20 +207,20 @@ export function NotificationSubscriptionsHub({
             value={searchValue}
             onChange={(_event, value) => setSearchValue(value)}
             onClear={() => setSearchValue('')}
-            aria-label="Search notifications"
+            aria-label="Search notification rules"
           />
         </div>
         <ViewModeToggle
           viewMode={viewMode}
           onChange={handleViewModeChange}
           idPrefix="notifications-view"
-          ariaLabel="Notifications view"
+          ariaLabel="Notification rules view"
         />
       </div>
 
       {filteredSubscriptions.length === 0 ? (
         <CatalogFilterEmptyState
-          title="No notifications match your filters"
+          title="No notification rules match your filters"
           description="Try a different channel, status, or search term."
           onClearFilters={clearAllFilters}
         />
@@ -203,7 +229,7 @@ export function NotificationSubscriptionsHub({
           <CatalogFilterResultsSummary
             filteredCount={filteredSubscriptions.length}
             totalCount={subscriptions.length}
-            singular="notification"
+            singular="notification rule"
             filterParts={filterDescriptionParts}
             onClearFilters={clearAllFilters}
           />
@@ -261,12 +287,10 @@ export function NotificationSubscriptionsHub({
                     valueClassName="tenant-admin-administration__spec-value"
                   />
                   <div className="notification-subscriptions-hub__card-status">
-                    <Switch
+                    <RuleStatusSwitch
                       id={`sub-enabled-card-${sub.id}`}
-                      aria-label={sub.enabled ? 'Active' : 'Paused'}
-                      label={sub.enabled ? 'Active' : 'Paused'}
-                      isChecked={sub.enabled}
-                      onChange={(_e, checked) => handleToggle(sub.id, checked)}
+                      enabled={sub.enabled}
+                      onToggle={(enabled) => handleToggle(sub.id, enabled)}
                     />
                   </div>
                 </CardBody>
@@ -279,18 +303,18 @@ export function NotificationSubscriptionsHub({
           <CatalogFilterResultsSummary
             filteredCount={filteredSubscriptions.length}
             totalCount={subscriptions.length}
-            singular="notification"
+            singular="notification rule"
             filterParts={filterDescriptionParts}
             onClearFilters={clearAllFilters}
           />
-          <Table aria-label="Notifications" className="catalog-data-table">
+          <Table aria-label="Notification rules" className="catalog-data-table">
             <Thead>
               <Tr>
                 <Th>Name</Th>
                 <Th>Channel & target</Th>
                 <Th>Events</Th>
                 <Th>Scope</Th>
-                <Th>Status</Th>
+                <Th info={{ tooltip: RULE_STATUS_TOOLTIP }}>Status</Th>
                 <Th screenReaderText="Actions" />
               </Tr>
             </Thead>
@@ -318,12 +342,10 @@ export function NotificationSubscriptionsHub({
                   <Td dataLabel="Events">{eventCountLabel(sub.events.length)}</Td>
                   <Td dataLabel="Scope">{scopeLabel(sub.scope, sub.projectNames)}</Td>
                   <Td dataLabel="Status">
-                    <Switch
+                    <RuleStatusSwitch
                       id={`sub-enabled-${sub.id}`}
-                      aria-label={sub.enabled ? 'Active' : 'Paused'}
-                      label={sub.enabled ? 'Active' : 'Paused'}
-                      isChecked={sub.enabled}
-                      onChange={(_e, checked) => handleToggle(sub.id, checked)}
+                      enabled={sub.enabled}
+                      onToggle={(enabled) => handleToggle(sub.id, enabled)}
                     />
                   </Td>
                   <Td isActionCell>

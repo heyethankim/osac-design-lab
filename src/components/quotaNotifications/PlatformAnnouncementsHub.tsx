@@ -119,7 +119,7 @@ export function PlatformAnnouncementsHub({
           Broadcast a maintenance or system alert to every tenant inbox.
         </EmptyStateBody>
         <Button variant="primary" onClick={onBroadcast}>
-          Broadcast
+          Send broadcast
         </Button>
       </EmptyState>
     )

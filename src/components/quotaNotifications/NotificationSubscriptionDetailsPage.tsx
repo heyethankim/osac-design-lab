@@ -244,12 +244,14 @@ export function NotificationSubscriptionDetailsPage({
           {isEditing ? (
             <Form className="notification-subscription-details__form">
               <FormGroup label="Status" fieldId="notification-detail-enabled">
-                <Switch
-                  id="notification-detail-enabled"
-                  label={subscription.enabled ? 'Active' : 'Paused'}
-                  isChecked={subscription.enabled}
-                  onChange={(_event, checked) => handleToggleEnabled(checked)}
-                />
+                <Tooltip content="Controls whether this rule evaluates incoming events and sends alerts.">
+                  <Switch
+                    id="notification-detail-enabled"
+                    label={subscription.enabled ? 'Active' : 'Paused'}
+                    isChecked={subscription.enabled}
+                    onChange={(_event, checked) => handleToggleEnabled(checked)}
+                  />
+                </Tooltip>
               </FormGroup>
               <FormGroup label="Name" isRequired fieldId="notification-detail-name">
                 <KubernetesResourceNameField
@@ -388,12 +390,14 @@ export function NotificationSubscriptionDetailsPage({
               <DescriptionListGroup>
                 <DescriptionListTerm>Status</DescriptionListTerm>
                 <DescriptionListDescription>
-                  <Switch
-                    id={`notification-detail-status-${subscription.id}`}
-                    label={subscription.enabled ? 'Active' : 'Paused'}
-                    isChecked={subscription.enabled}
-                    onChange={(_event, checked) => handleToggleEnabled(checked)}
-                  />
+                  <Tooltip content="Controls whether this rule evaluates incoming events and sends alerts.">
+                    <Switch
+                      id={`notification-detail-status-${subscription.id}`}
+                      label={subscription.enabled ? 'Active' : 'Paused'}
+                      isChecked={subscription.enabled}
+                      onChange={(_event, checked) => handleToggleEnabled(checked)}
+                    />
+                  </Tooltip>
                 </DescriptionListDescription>
               </DescriptionListGroup>
               <DescriptionListGroup>
