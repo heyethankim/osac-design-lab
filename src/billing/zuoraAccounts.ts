@@ -28,8 +28,9 @@ const DEMO_ZUORA_ACCOUNTS: M360BillingAccount[] = [
     rateCardId: 'zuora-enterprise',
     accountStatus: 'Active',
     approvalStatus: 'Approved',
-    externalId: null,
-    linkedTenantSlug: null,
+    // Demo linked tenant so Billing can show multiple platforms.
+    externalId: 'harborline',
+    linkedTenantSlug: 'harborline',
   },
   {
     accountId: 'A00090344',

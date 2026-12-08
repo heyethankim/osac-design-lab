@@ -7443,6 +7443,10 @@ html[data-wizard-width='max'] .catalog-wizard-page__wizard.pf-v6-c-wizard .pf-v6
   padding-block: 0 var(--pf-t--global--spacer--sm);
 }
 
+.provider-admin-billing__platform-filter {
+  min-width: 12rem;
+}
+
 .provider-admin-billing__table-meta {
   margin: 0;
   color: var(--pf-t--global--text--color--subtle);

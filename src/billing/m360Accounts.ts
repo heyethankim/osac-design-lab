@@ -266,7 +266,7 @@ export function getM360AccountLinkConflictMessage(
   account: M360BillingAccount,
 ): string {
   const linkedTenant = account.externalId?.trim() || account.linkedTenantSlug
-  return `This M360 billing account is already linked to another OSAC tenant (${linkedTenant}).`
+  return `This M360 billing account is already linked to another tenant (${linkedTenant}).`
 }
 
 function isOnboardingEligibleAccount(account: M360BillingAccount): boolean {

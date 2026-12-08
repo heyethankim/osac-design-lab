@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CheckCircleIcon } from '@patternfly/react-icons/dist/esm/icons/check-circle-icon'
 import { ExternalLinkAltIcon } from '@patternfly/react-icons/dist/esm/icons/external-link-alt-icon'
@@ -12,6 +12,8 @@ import {
   CardHeader,
   CardTitle,
   Content,
+  FormSelect,
+  FormSelectOption,
   Label,
   Title,
   Toolbar,
@@ -21,6 +23,11 @@ import {
 } from '@patternfly/react-core'
 import { Table, Tbody, Td, Th, Thead, Tr } from '@patternfly/react-table'
 import {
+  BILLING_PLATFORM_OPTIONS,
+  getBillingPlatformOption,
+  type BillingPlatformId,
+} from '../billing/billingPlatforms'
+import {
   buildM360AccountDetailPath,
   formatM360PortalValue,
   getM360AccountStatusLabelColor,
@@ -29,6 +36,7 @@ import {
   listM360PortalAccounts,
   type M360BillingAccount,
 } from '../billing/m360Accounts'
+import { listZuoraPortalAccounts } from '../billing/zuoraAccounts'
 import { M360BillingAccountLink } from '../components/billing/M360BillingAccountLink'
 import { ProviderAdminWorkspacePageHeader } from '../components/provider-admin/ProviderAdminWorkspacePageHeader'
 import { RouterButton } from '../components/RouterButton'
@@ -38,7 +46,14 @@ import { buildProviderOrganizationWorkspacePath } from '../shared/workspaceNavUr
 
 const M360_ACCOUNTS_PATH = '/m360/accounts'
 
-function findOrganizationForM360Account(
+type BillingPlatformFilter = 'all' | BillingPlatformId
+
+type LinkedBillingAccountRow = {
+  platformId: BillingPlatformId
+  account: M360BillingAccount
+}
+
+function findOrganizationForBillingAccount(
   account: M360BillingAccount,
   organizations: RegisteredOrganization[],
 ): RegisteredOrganization | null {
@@ -56,40 +71,70 @@ function findOrganizationForM360Account(
           organization.tenantId === reference ||
           organization.name === reference ||
           organization.m360AccountId === reference ||
+          organization.billingAccountId === reference ||
           organization.billingAccountName === reference,
       ),
     ) ?? null
   )
 }
 
-function isLinkedOsacTenantAccount(account: M360BillingAccount): boolean {
+function isLinkedTenantAccount(account: M360BillingAccount): boolean {
   return Boolean(account.externalId?.trim() || account.linkedTenantSlug?.trim())
 }
 
+function toLinkedRows(
+  platformId: BillingPlatformId,
+  accounts: readonly M360BillingAccount[],
+): LinkedBillingAccountRow[] {
+  return accounts.filter(isLinkedTenantAccount).map((account) => ({ platformId, account }))
+}
+
 export function ProviderAdminBillingPage() {
+  const [platformFilter, setPlatformFilter] = useState<BillingPlatformFilter>('all')
   const organizations = useMemo(() => getProviderRegisteredOrganizations(), [])
   const m360Accounts = useMemo(() => listM360PortalAccounts(), [])
-  const linkedAccounts = useMemo(
+  const zuoraAccounts = useMemo(() => listZuoraPortalAccounts(), [])
+
+  const allLinkedRows = useMemo(() => {
+    const rows = [
+      ...toLinkedRows('m360', m360Accounts),
+      ...toLinkedRows('zuora', zuoraAccounts),
+    ]
+    return rows.sort((left, right) =>
+      getM360AccountTenantName(left.account).localeCompare(
+        getM360AccountTenantName(right.account),
+      ),
+    )
+  }, [m360Accounts, zuoraAccounts])
+
+  const linkedRows = useMemo(
     () =>
-      m360Accounts
-        .filter(isLinkedOsacTenantAccount)
-        .sort((left, right) =>
-          getM360AccountTenantName(left).localeCompare(getM360AccountTenantName(right)),
-        ),
-    [m360Accounts],
+      platformFilter === 'all'
+        ? allLinkedRows
+        : allLinkedRows.filter((row) => row.platformId === platformFilter),
+    [allLinkedRows, platformFilter],
   )
-  const activeAccounts = useMemo(
-    () => m360Accounts.filter((account) => account.accountStatus === 'Active'),
-    [m360Accounts],
+
+  const activeCount = useMemo(() => {
+    const accounts =
+      platformFilter === 'zuora'
+        ? zuoraAccounts
+        : platformFilter === 'm360'
+          ? m360Accounts
+          : [...m360Accounts, ...zuoraAccounts]
+    return accounts.filter((account) => account.accountStatus === 'Active').length
+  }, [m360Accounts, platformFilter, zuoraAccounts])
+
+  const linkedCount = linkedRows.length
+  const selectedPlatform = getBillingPlatformOption(
+    platformFilter === 'all' ? null : platformFilter,
   )
-  const activeCount = activeAccounts.length
-  const linkedCount = linkedAccounts.length
 
   return (
     <div className="provider-admin-workspace-page provider-admin-billing">
       <ProviderAdminWorkspacePageHeader
         title="Billing"
-        lede="Account status comes from M360. Linked tenants are M360 accounts with an External ID set for OSAC."
+        lede="Account status comes from the connected billing platform. Linked tenants have an External ID set for this platform."
         action={
           <RouterButton
             to={M360_ACCOUNTS_PATH}
@@ -102,9 +147,9 @@ export function ProviderAdminBillingPage() {
         }
       />
 
-      <Alert variant="info" isInline title="Account balances are not shown in OSAC">
+      <Alert variant="info" isInline title="Account balances are not shown in this console">
         <Content component="p">
-          OSAC uses M360 for account status and tenant linking only.
+          External billing platforms are used for account status and tenant linking only.
         </Content>
       </Alert>
 
@@ -113,7 +158,7 @@ export function ProviderAdminBillingPage() {
           <CardHeader>
             <CardTitle>
               <CheckCircleIcon className="provider-admin-billing__kpi-icon" aria-hidden />
-              Active M360 accounts
+              Active billing accounts
             </CardTitle>
           </CardHeader>
           <CardBody>
@@ -121,7 +166,9 @@ export function ProviderAdminBillingPage() {
               {activeCount}
             </Title>
             <Content component="p" className="provider-admin-billing__kpi-hint">
-              Accounts with Active status in M360
+              {selectedPlatform
+                ? `Accounts with Active status in ${selectedPlatform.shortLabel}`
+                : 'Accounts with Active status across connected platforms'}
             </Content>
           </CardBody>
         </Card>
@@ -130,7 +177,7 @@ export function ProviderAdminBillingPage() {
           <CardHeader>
             <CardTitle>
               <UsersIcon className="provider-admin-billing__kpi-icon" aria-hidden />
-              Linked OSAC tenants
+              Linked tenants
             </CardTitle>
           </CardHeader>
           <CardBody>
@@ -138,7 +185,7 @@ export function ProviderAdminBillingPage() {
               {linkedCount}
             </Title>
             <Content component="p" className="provider-admin-billing__kpi-hint">
-              M360 accounts with an External ID linked to OSAC
+              Billing accounts linked to a tenant
             </Content>
           </CardBody>
         </Card>
@@ -146,12 +193,32 @@ export function ProviderAdminBillingPage() {
 
       <Card className="provider-admin-billing__table-card">
         <CardHeader>
-          <CardTitle>Linked OSAC tenants</CardTitle>
+          <CardTitle>Linked tenants</CardTitle>
         </CardHeader>
         <CardBody>
           <Toolbar className="provider-admin-billing__table-toolbar">
             <ToolbarContent alignItems="center">
               <ToolbarGroup gap={{ default: 'gapSm' }}>
+                <ToolbarItem>
+                  <FormSelect
+                    className="provider-admin-billing__platform-filter"
+                    id="billing-platform-filter"
+                    value={platformFilter}
+                    onChange={(_event, value) =>
+                      setPlatformFilter(value as BillingPlatformFilter)
+                    }
+                    aria-label="Filter by billing platform"
+                  >
+                    <FormSelectOption value="all" label="All platforms" />
+                    {BILLING_PLATFORM_OPTIONS.map((platform) => (
+                      <FormSelectOption
+                        key={platform.id}
+                        value={platform.id}
+                        label={platform.label}
+                      />
+                    ))}
+                  </FormSelect>
+                </ToolbarItem>
                 <ToolbarItem>
                   <Button variant="secondary" icon={<SyncIcon aria-hidden />} iconPosition="end">
                     Refresh
@@ -161,27 +228,28 @@ export function ProviderAdminBillingPage() {
               <ToolbarGroup align={{ default: 'alignEnd' }} gap={{ default: 'gapSm' }}>
                 <ToolbarItem>
                   <Content component="p" className="provider-admin-billing__table-meta">
-                    {linkedAccounts.length} linked{' '}
-                    {linkedAccounts.length === 1 ? 'tenant' : 'tenants'}
+                    {linkedRows.length} linked{' '}
+                    {linkedRows.length === 1 ? 'tenant' : 'tenants'}
                   </Content>
                 </ToolbarItem>
               </ToolbarGroup>
             </ToolbarContent>
           </Toolbar>
 
-          {linkedAccounts.length === 0 ? (
+          {linkedRows.length === 0 ? (
             <Content component="p" className="provider-admin-billing__empty">
-              No M360 accounts have an External ID linked to OSAC yet. Link an account during
-              tenant onboarding, or open M360 accounts to manage linking.
+              No billing accounts are linked to a tenant yet. Link an account during tenant
+              onboarding, or open a billing platform to manage linking.
             </Content>
           ) : (
             <Table
-              aria-label="Linked OSAC tenants"
+              aria-label="Linked tenants"
               className="provider-admin-billing__table catalog-data-table"
             >
               <Thead>
                 <Tr>
                   <Th>Linked tenant</Th>
+                  <Th>Platform</Th>
                   <Th>Billing account</Th>
                   <Th>Account number</Th>
                   <Th>Status</Th>
@@ -190,11 +258,13 @@ export function ProviderAdminBillingPage() {
                 </Tr>
               </Thead>
               <Tbody>
-                {linkedAccounts.map((account) => {
+                {linkedRows.map(({ platformId, account }) => {
+                  const platformLabel =
+                    getBillingPlatformOption(platformId)?.shortLabel ?? platformId
                   const accountName = getM360AccountTenantName(account)
                   const statusColor = getM360AccountStatusLabelColor(account.accountStatus)
                   const approvalColor = getM360ApprovalStatusLabelColor(account.approvalStatus)
-                  const linkedOrganization = findOrganizationForM360Account(
+                  const linkedOrganization = findOrganizationForBillingAccount(
                     account,
                     organizations,
                   )
@@ -205,7 +275,7 @@ export function ProviderAdminBillingPage() {
 
                   return (
                     <Tr
-                      key={account.accountId}
+                      key={`${platformId}-${account.accountId}`}
                       className={
                         account.accountStatus === 'Inactive'
                           ? 'provider-admin-billing__table-row--inactive'
@@ -224,13 +294,20 @@ export function ProviderAdminBillingPage() {
                           formatM360PortalValue(linkedTenantLabel)
                         )}
                       </Td>
+                      <Td dataLabel="Platform">
+                        <Label isCompact>{platformLabel}</Label>
+                      </Td>
                       <Td dataLabel="Billing account">
-                        <M360BillingAccountLink
-                          to={buildM360AccountDetailPath(accountName)}
-                          className="provider-admin-billing__account-link"
-                        >
-                          {formatM360PortalValue(account.accountName)}
-                        </M360BillingAccountLink>
+                        {platformId === 'm360' ? (
+                          <M360BillingAccountLink
+                            to={buildM360AccountDetailPath(accountName)}
+                            className="provider-admin-billing__account-link"
+                          >
+                            {formatM360PortalValue(account.accountName)}
+                          </M360BillingAccountLink>
+                        ) : (
+                          formatM360PortalValue(account.accountName)
+                        )}
                       </Td>
                       <Td dataLabel="Account number">
                         {formatM360PortalValue(account.accountNumber)}

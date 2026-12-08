@@ -95,11 +95,11 @@ export function TenantAdminBillingPage({ organization }: TenantAdminBillingPageP
       <Alert
         variant="info"
         isInline
-        title="Account balances are not shown in OSAC"
+        title="Account balances are not shown in this console"
         className="tenant-admin-billing__alert"
       >
         <Content component="p">
-          OSAC shows M360 account status and linking for this tenant only.
+          M360 is used for account status and tenant linking only.
         </Content>
       </Alert>
 
@@ -282,7 +282,7 @@ export function TenantAdminBillingPage({ organization }: TenantAdminBillingPageP
                     </DescriptionListDescription>
                   </DescriptionListGroup>
                   <DescriptionListGroup>
-                    <DescriptionListTerm>OSAC link</DescriptionListTerm>
+                    <DescriptionListTerm>Linked tenant</DescriptionListTerm>
                     <DescriptionListDescription>
                       <code>{accountDisplay}</code>
                     </DescriptionListDescription>
