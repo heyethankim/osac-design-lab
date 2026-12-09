@@ -187,10 +187,6 @@ export function ProviderAdminNotificationsPage() {
 
       {activeTab === 'rules' ? (
         <div className="provider-admin-notifications__tab-panel">
-          <Content component="p" className="provider-admin-notifications__section-lede">
-            Automated rules for platform-level events such as onboarding failures, quota requests,
-            and capacity warnings.
-          </Content>
           <NotificationSubscriptionsHub
             owner="provider-admin"
             onOpenDetails={openDetails}
@@ -199,10 +195,6 @@ export function ProviderAdminNotificationsPage() {
         </div>
       ) : (
         <div className="provider-admin-notifications__tab-panel">
-          <Content component="p" className="provider-admin-notifications__section-lede">
-            One-time announcements for maintenance windows and system alerts. These land in tenant
-            inboxes and are not notification rules.
-          </Content>
           <PlatformAnnouncementsHub
             announcements={announcements}
             onBroadcast={openBroadcast}

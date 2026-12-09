@@ -6455,9 +6455,9 @@ html[data-wizard-width='max'] .catalog-wizard-page__wizard.pf-v6-c-wizard .pf-v6
   padding-block: var(--pf-t--global--spacer--lg);
 }
 
-/* synced from osac-billing: .provider-admin-rate-cards.provider-admin-workspace-page */
+/* Match other tabbed workspace pages (catalog / quotas / notifications). */
 .provider-admin-rate-cards.provider-admin-workspace-page {
-  gap: var(--pf-t--global--spacer--md);
+  gap: var(--pf-t--global--spacer--lg);
 }
 
 .provider-admin-rate-cards__service-tabs {

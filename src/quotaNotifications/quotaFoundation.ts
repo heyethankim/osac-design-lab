@@ -10,6 +10,7 @@ import {
 } from '../tenantAdmin/projects'
 import { storageClearKey, storageGet, storageSet } from './demoStorage'
 import {
+  PLATFORM_DEFAULT_LIMITS,
   PROJECT_QUOTA_ROWS,
   QUOTA_DIMENSION_IDS,
   QUOTA_PROFILES,
@@ -58,33 +59,53 @@ export type QuotaFitFailure = {
 }
 
 const PROJECTS_KEY = 'osac.quota.projects.v2'
-const REQUESTS_KEY = 'osac.quota.requests.v1'
+const REQUESTS_KEY = 'osac.quota.requests.v4'
 const AUDIT_KEY = 'osac.quota.audit.v1'
 const TENANT_LIMITS_KEY = 'osac.quota.tenantLimits.v2'
 const PROFILES_KEY = 'osac.quota.profiles.v1'
+const PLATFORM_DEFAULTS_KEY = 'osac.quota.platformDefaults.v1'
 
 /** Same hierarchy as Tenant Admin Projects & teams (minus the Root container). */
 const DEMO_PROJECTS: ProjectQuotaRow[] = PROJECT_QUOTA_ROWS.map((row) => ({ ...row }))
 
 const DEMO_REQUESTS: QuotaIncreaseRequest[] = [
   {
-    id: 'req-gpu-h100',
+    id: 'req-vcpu',
     tenantName: 'North Summit Bank',
-    projectName: DEMO_TENANT_PROJECT_NAME,
     requestedBy: 'Jordan Lee (Tenant Admin)',
-    summary: '+2 GPU (H100), +16 vCPU',
-    deltas: { gpuH100: 2, vcpu: 16 },
+    summary: '+16 cores vCPUs',
+    deltas: { vcpu: 16 },
     status: 'pending',
     createdAt: '2026-12-02T14:10:00Z',
+  },
+  {
+    id: 'req-gpu-h100',
+    tenantName: 'North Summit Bank',
+    requestedBy: 'Jordan Lee (Tenant Admin)',
+    summary: '+2 GPUs GPU (H100)',
+    deltas: { gpuH100: 2 },
+    status: 'pending',
+    createdAt: '2026-12-02T13:40:00Z',
   },
   {
     id: 'req-harbor-mem',
     tenantName: 'Harborline Capital',
     requestedBy: 'Sam Ortiz (Tenant Admin)',
-    summary: '+64 GiB memory',
+    summary: '+64 GiB Memory',
     deltas: { memoryGiB: 64 },
     status: 'pending',
     createdAt: '2026-12-01T19:40:00Z',
+  },
+  {
+    id: 'req-public-ips',
+    tenantName: 'North Summit Bank',
+    requestedBy: 'Jordan Lee (Tenant Admin)',
+    summary: '+5 IPs Public IPs',
+    deltas: { publicIps: 5 },
+    status: 'approved',
+    createdAt: '2026-11-28T11:00:00Z',
+    resolvedAt: '2026-11-28T15:20:00Z',
+    resolvedBy: 'Alex Johnson',
   },
 ]
 
@@ -146,6 +167,7 @@ export function resetQuotaFoundationStore(): void {
   storageClearKey(AUDIT_KEY)
   storageClearKey(TENANT_LIMITS_KEY)
   storageClearKey(PROFILES_KEY)
+  storageClearKey(PLATFORM_DEFAULTS_KEY)
 }
 
 function seedQuotaProfiles(): QuotaProfile[] {
@@ -155,7 +177,51 @@ function seedQuotaProfiles(): QuotaProfile[] {
   }))
 }
 
-/** Mutable default profiles used by Defaults tab and tenant onboarding. */
+/** Platform-wide default limits for tenants with no override. */
+export function getPlatformDefaultLimits(): QuotaLimits {
+  return readJson(PLATFORM_DEFAULTS_KEY, { ...PLATFORM_DEFAULT_LIMITS })
+}
+
+export function setPlatformDefaultLimit(
+  dimensionId: QuotaDimensionId,
+  value: number,
+  actor = 'Alex Johnson',
+): QuotaLimits {
+  const dimension = getQuotaDimension(dimensionId)
+  const next = {
+    ...getPlatformDefaultLimits(),
+    [dimensionId]: Math.max(0, value),
+  }
+  writeJson(PLATFORM_DEFAULTS_KEY, next)
+  appendAudit(
+    'Default limit updated',
+    `${dimension.label} default set to ${Math.max(0, value)} ${dimension.unit}.`,
+    actor,
+  )
+  emitChanged()
+  return next
+}
+
+export function clearPlatformDefaultLimit(
+  dimensionId: QuotaDimensionId,
+  actor = 'Alex Johnson',
+): QuotaLimits {
+  const dimension = getQuotaDimension(dimensionId)
+  const next = {
+    ...getPlatformDefaultLimits(),
+    [dimensionId]: 0,
+  }
+  writeJson(PLATFORM_DEFAULTS_KEY, next)
+  appendAudit(
+    'Default limit cleared',
+    `${dimension.label} default cleared (Not set).`,
+    actor,
+  )
+  emitChanged()
+  return next
+}
+
+/** Mutable default profiles used by tenant onboarding. */
 export function listQuotaProfiles(): QuotaProfile[] {
   return readJson(PROFILES_KEY, seedQuotaProfiles())
 }
@@ -205,6 +271,29 @@ export function listProjectQuotas(): ProjectQuotaRow[] {
   return readJson(PROJECTS_KEY, DEMO_PROJECTS)
 }
 
+export type ProjectQuotaTreeRow = {
+  project: ProjectQuotaRow
+  depth: number
+}
+
+/** Flat hierarchy for project pickers — same nesting order as Projects page. */
+export function buildProjectQuotaTreeRows(
+  projects: readonly ProjectQuotaRow[],
+): ProjectQuotaTreeRow[] {
+  const rows: ProjectQuotaTreeRow[] = []
+  const appendRows = (parentId: string | undefined, depth: number) => {
+    const siblings = projects
+      .filter((project) => (project.parentId ?? undefined) === parentId)
+      .sort((left, right) => left.name.localeCompare(right.name))
+    for (const project of siblings) {
+      rows.push({ project, depth })
+      appendRows(project.id, depth + 1)
+    }
+  }
+  appendRows(undefined, 0)
+  return rows
+}
+
 export function getProjectQuota(projectId: string): ProjectQuotaRow | null {
   return listProjectQuotas().find((row) => row.id === projectId) ?? null
 }
@@ -213,6 +302,29 @@ export function listQuotaRequests(status?: QuotaRequestStatus): QuotaIncreaseReq
   const all = readJson(REQUESTS_KEY, DEMO_REQUESTS)
   const sorted = all.slice().sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
   return status ? sorted.filter((item) => item.status === status) : sorted
+}
+
+/** Primary (single) resource on an increase request. */
+export function getQuotaRequestResource(
+  request: QuotaIncreaseRequest,
+): { dimensionId: QuotaDimensionId; amount: number } | null {
+  for (const dimensionId of QUOTA_DIMENSION_IDS) {
+    const amount = request.deltas[dimensionId]
+    if (typeof amount === 'number' && amount > 0) {
+      return { dimensionId, amount }
+    }
+  }
+  return null
+}
+
+export function requestStatusLabel(status: QuotaRequestStatus): string {
+  if (status === 'approved') {
+    return 'Approved'
+  }
+  if (status === 'denied') {
+    return 'Denied'
+  }
+  return 'Pending'
 }
 
 export function listQuotaAuditEvents(): QuotaAuditEvent[] {

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { syncWorkspaceCatalogItemParam, syncWorkspaceNavParam } from '../shared/workspaceNavUrl'
 import { useWorkspaceWizardWidth } from '../shared/useWorkspaceWizardWidth'
-import { TOPIC_QUOTA_MANAGEMENT } from '../designHub/topics'
+import { TOPIC_NOTIFICATIONS, TOPIC_QUOTA_MANAGEMENT } from '../designHub/topics'
 import { TenantShell } from '../components/tenant/TenantShell'
 import { PlaceholderTenantAdminPage } from './PlaceholderTenantAdminPage'
 import { TenantUserOverviewPage } from './tenant-user/TenantUserOverviewPage'
@@ -283,7 +283,8 @@ export function TenantUserWorkspacePage() {
   const topicId = searchParams.get('topic')?.trim()
   const designParam = searchParams.get('design')?.trim()
   const useDesign2Nav =
-    topicId === TOPIC_QUOTA_MANAGEMENT && (designParam === '2' || !designParam)
+    (topicId === TOPIC_QUOTA_MANAGEMENT || topicId === TOPIC_NOTIFICATIONS) &&
+    (designParam === '2' || !designParam)
   const navItems = useMemo((): TenantNavItem[] => {
     if (useDesign2Nav) {
       return getTenantUserDesign2NavItems()

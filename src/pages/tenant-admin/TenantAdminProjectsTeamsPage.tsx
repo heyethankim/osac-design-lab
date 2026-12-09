@@ -29,9 +29,6 @@ import { CatalogFilterEmptyState } from '../../components/catalog/CatalogFilterE
 import { CatalogFilterResultsSummary } from '../../components/catalog/CatalogFilterResultsSummary'
 import { ResourceCreatingTableRow } from '../../components/catalog/ResourceCreatingTableRow'
 import { orderItemsForDisplay, useResourceCreateReveal } from '../../catalog/resourceCreateReveal'
-import { ProjectsViewToggle } from '../../components/tenant-admin/ProjectsViewToggle'
-import { TenantProjectTopologyView } from '../../components/tenant-admin/TenantProjectTopologyView'
-import { DEFAULT_PROJECTS_VIEW_MODE, type ProjectsViewMode } from '../../catalog/viewMode'
 import type { RegisteredOrganization } from '../../providerAdmin/organizations'
 import {
   buildProjectFilterParts,
@@ -68,8 +65,6 @@ import {
 } from '../../tenantAdmin/storage'
 import type { TenantInstance } from '../../tenantUser/instances'
 import { buildTenantUserProjectTreeRows, getProjectMembershipForEmail, isTenantUserProjectManager, normalizeMemberEmail, resolveTenantUserDisplayName } from '../../tenantUser/projects'
-import { getProjectTopologyVisibleIds } from '../../tenantAdmin/projectTopology'
-
 type TenantAdminProjectsTeamsPageProps = {
   tenantSlug: string
   organization: RegisteredOrganization
@@ -113,8 +108,6 @@ export function TenantAdminProjectsTeamsPage({
   const [searchValue, setSearchValue] = useState('')
   const [selectedProjectFilter, setSelectedProjectFilter] = useState<ProjectListFilter>('all')
   const [expandedProjectIds, setExpandedProjectIds] = useState<Set<string>>(() => new Set())
-  const [viewMode, setViewMode] = useState<ProjectsViewMode>(DEFAULT_PROJECTS_VIEW_MODE)
-  const [sidebarProject, setSidebarProject] = useState<TenantProject | null>(null)
   const projectDisplayOrderRef = useRef<string[] | null>(null)
   const { creatingItemId: creatingProjectId, beginCreateReveal: beginProjectCreateReveal } =
     useResourceCreateReveal()
@@ -181,26 +174,6 @@ export function TenantAdminProjectsTeamsPage({
     () => buildProjectFilterParts(searchValue, selectedProjectFilter),
     [searchValue, selectedProjectFilter],
   )
-
-  const topologyVisibleIds = useMemo(
-    () =>
-      getProjectTopologyVisibleIds(filteredProjects, (projectId) =>
-        getTenantProjectAncestors(projectCatalog, projectId),
-      ),
-    [filteredProjects, projectCatalog],
-  )
-
-  const highlightedProjectIds = useMemo(
-    () => new Set(filteredProjects.map((project) => project.id)),
-    [filteredProjects],
-  )
-
-  const handleViewModeChange = (nextViewMode: ProjectsViewMode) => {
-    setViewMode(nextViewMode)
-    if (nextViewMode !== 'topology') {
-      setSidebarProject(null)
-    }
-  }
 
   const showActionsColumn = !readOnly || Boolean(currentUserEmail)
 
@@ -306,28 +279,7 @@ export function TenantAdminProjectsTeamsPage({
     }
   }, [projects, selectedProject])
 
-  useEffect(() => {
-    if (!sidebarProject) {
-      return
-    }
-
-    const next = projectCatalog.find((project) => project.id === sidebarProject.id) ?? null
-    if (!next || !topologyVisibleIds.has(next.id)) {
-      setSidebarProject(null)
-      return
-    }
-
-    if (next !== sidebarProject) {
-      setSidebarProject(next)
-    }
-  }, [projectCatalog, sidebarProject, topologyVisibleIds])
-
   const openDetails = (project: TenantProject) => {
-    if (viewMode === 'topology') {
-      setSidebarProject(project)
-      return
-    }
-
     setSelectedProject(project)
     setIsDetailsOpen(true)
   }
@@ -345,12 +297,8 @@ export function TenantAdminProjectsTeamsPage({
     if (returnToProjectAfterWizard) {
       const latest =
         getTenantProjectById(projects, returnToProjectAfterWizard.id) ?? returnToProjectAfterWizard
-      if (viewMode === 'topology') {
-        setSidebarProject(latest)
-      } else {
-        setSelectedProject(latest)
-        setIsDetailsOpen(true)
-      }
+      setSelectedProject(latest)
+      setIsDetailsOpen(true)
       setReturnToProjectAfterWizard(null)
     }
   }
@@ -361,9 +309,7 @@ export function TenantAdminProjectsTeamsPage({
     setNestedCreateParent(parent ?? rootProject)
     if (fromDetails && parent) {
       setReturnToProjectAfterWizard(parent)
-      if (viewMode !== 'topology') {
-        setIsDetailsOpen(false)
-      }
+      setIsDetailsOpen(false)
     } else {
       setReturnToProjectAfterWizard(null)
     }
@@ -375,9 +321,7 @@ export function TenantAdminProjectsTeamsPage({
     setNestedCreateParent(null)
     if (fromDetails) {
       setReturnToProjectAfterWizard(project)
-      if (viewMode !== 'topology') {
-        setIsDetailsOpen(false)
-      }
+      setIsDetailsOpen(false)
     } else {
       setReturnToProjectAfterWizard(null)
     }
@@ -428,11 +372,6 @@ export function TenantAdminProjectsTeamsPage({
     setSelectedProjectFilter('all')
     setSelectedProject(null)
     setIsDetailsOpen(false)
-    if (viewMode === 'topology') {
-      setSidebarProject(nextProject)
-    } else {
-      setSidebarProject(null)
-    }
     setPromptAddMembersProjectId(nextProject.id)
     setExpandedProjectIds((current) => {
       const next = new Set(current)
@@ -489,9 +428,6 @@ export function TenantAdminProjectsTeamsPage({
     if (selectedProject?.id === projectId) {
       setSelectedProject(null)
       setIsDetailsOpen(false)
-    }
-    if (sidebarProject?.id === projectId) {
-      setSidebarProject(null)
     }
   }
 
@@ -562,18 +498,7 @@ export function TenantAdminProjectsTeamsPage({
       }))
     : undefined
 
-  const isRootLevelProjectWizard =
-    !nestedCreateParent || isTenantRootProject(nestedCreateParent)
-
-  const projectWizardPresentation: 'modal' | 'page' = editingProject
-    ? viewMode === 'topology'
-      ? 'modal'
-      : 'page'
-    : isRootLevelProjectWizard
-      ? 'page'
-      : viewMode === 'topology'
-        ? 'modal'
-        : 'page'
+  const projectWizardPresentation: 'modal' | 'page' = 'page'
 
   const projectWizard = (
     <CreateTenantProjectWizard
@@ -632,15 +557,7 @@ export function TenantAdminProjectsTeamsPage({
   }
 
   return (
-    <div
-      className={[
-        'tenant-admin-workspace-page',
-        'tenant-admin-projects-teams',
-        viewMode === 'topology' ? 'tenant-admin-projects-teams--topology' : null,
-      ]
-        .filter(Boolean)
-        .join(' ')}
-    >
+    <div className="tenant-admin-workspace-page tenant-admin-projects-teams">
       {sortedProjects.length > 0 ? (
         <Flex
           className="tenant-admin-projects-teams__header"
@@ -702,7 +619,6 @@ export function TenantAdminProjectsTeamsPage({
               aria-label="Search projects"
             />
           </div>
-          <ProjectsViewToggle viewMode={viewMode} onChange={handleViewModeChange} />
         </div>
       ) : null}
 
@@ -728,7 +644,7 @@ export function TenantAdminProjectsTeamsPage({
             </EmptyStateActions>
           </EmptyStateFooter>
         </EmptyState>
-      ) : (viewMode === 'topology' ? topologyVisibleIds.size === 0 : treeRows.length === 0) ? (
+      ) : treeRows.length === 0 ? (
         <CatalogFilterEmptyState
           title="No projects match your filters"
           description={TENANT_PROJECTS_TEAMS_DEMO.filterEmptyDescription}
@@ -743,41 +659,6 @@ export function TenantAdminProjectsTeamsPage({
             filterParts={filterDescriptionParts}
             onClearFilters={clearAllFilters}
           />
-          {viewMode === 'topology' ? (
-              <TenantProjectTopologyView
-                projectCatalog={projectCatalog}
-                instances={instances}
-                visibleProjectIds={topologyVisibleIds}
-                highlightedProjectIds={highlightedProjectIds}
-                getProjectActions={getProjectRowActions}
-                showActions={showActionsColumn}
-                selectedProjectId={sidebarProject?.id ?? null}
-                creatingProjectId={creatingProjectId}
-                onSelectProject={setSidebarProject}
-                sideBar={
-                  sidebarProject ? (
-                    <TenantProjectDetailsPage
-                      variant="sidebar"
-                      project={sidebarProject}
-                      projects={projectCatalog}
-                      instances={instances}
-                      onBack={() => setSidebarProject(null)}
-                      onOpenProject={setSidebarProject}
-                      onCreateNested={(parent) => openCreateProject(parent, true)}
-                      onEdit={(project) => openEditProject(project, true)}
-                      onDelete={openDeleteProject}
-                      onAddMember={handleAddMember}
-                      onRemoveMember={handleRemoveMember}
-                      onNavigateToInstance={onNavigateToInstance}
-                      readOnly={readOnly}
-                      currentUserEmail={currentUserEmail}
-                      promptAddMembers={promptAddMembersProjectId === sidebarProject.id}
-                      onDismissAddMembersPrompt={() => setPromptAddMembersProjectId(null)}
-                    />
-                  ) : null
-                }
-              />
-          ) : (
           <Table
             aria-label="Tenant projects"
             className="catalog-data-table tenant-admin-projects-teams__table"
@@ -901,12 +782,10 @@ export function TenantAdminProjectsTeamsPage({
               })}
             </Tbody>
           </Table>
-          )}
         </div>
       )}
 
       {deleteConfirmModal}
-      {isCreateModalOpen && projectWizardPresentation === 'modal' ? projectWizard : null}
     </div>
   )
 }

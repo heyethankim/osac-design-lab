@@ -99,9 +99,74 @@
 }
 
 .provider-admin-quotas__tenant-select .pf-v6-c-form-control {
-  min-inline-size: 16rem;
-  inline-size: 22rem;
-  max-inline-size: 22rem;
+  min-inline-size: 12rem;
+  inline-size: 14rem;
+  max-inline-size: 14rem;
+}
+
+.provider-admin-quotas__tenant-toggle.pf-v6-c-menu-toggle {
+  min-inline-size: 14rem;
+  max-inline-size: 20rem;
+}
+
+.provider-admin-quotas__tenant-toggle-text {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--pf-t--global--spacer--xs);
+  min-width: 0;
+}
+
+.provider-admin-quotas__tenant-toggle-kicker {
+  color: var(--pf-t--global--text--color--subtle);
+  font-size: var(--pf-t--global--font--size--sm);
+  font-weight: var(--pf-t--global--font--weight--body--default);
+}
+
+.provider-admin-quotas__tenant-toggle-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--pf-t--global--font--weight--body--default);
+}
+
+.provider-admin-quotas__tenant-initial {
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  min-inline-size: 1.75rem;
+  border-radius: var(--pf-t--global--border--radius--small);
+}
+
+.provider-admin-quotas__tenant-initial .provider-admin-organizations__card-initial {
+  font-size: var(--pf-t--global--font--size--sm);
+}
+
+.provider-admin-quotas__tenant-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--pf-t--global--spacer--sm);
+  min-width: 0;
+}
+
+.provider-admin-quotas__requested-by {
+  max-width: 100%;
+}
+
+.provider-admin-quotas__tenant-cell-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.provider-admin-quotas__toolbar .catalog-status-filter {
+  flex: 0 0 10.5rem;
+  width: 10.5rem;
+  max-width: 10.5rem;
+}
+
+.provider-admin-quotas__toolbar .catalog-search {
+  flex: 0 0 12rem;
+  width: 12rem;
+  max-width: 12rem;
 }
 
 .provider-admin-quotas__tenant-summary {
@@ -449,8 +514,9 @@
   gap: var(--pf-t--global--spacer--sm);
 }
 
-.provider-admin-quotas__tabs {
-  margin-block-end: var(--pf-t--global--spacer--md);
+/* Parent workspace page flex gap spaces header → tabs → panel (match catalog). */
+.provider-admin-quotas__tabs.pf-v6-c-tabs {
+  margin-block: 0;
 }
 
 .provider-admin-quotas__tab-count {
@@ -468,21 +534,83 @@
   min-block-size: 2.25rem;
 }
 
-.provider-admin-quotas__defaults-toolbar .provider-admin-quotas__toggle-group {
+.provider-admin-quotas__defaults-toolbar .provider-admin-quotas__section-lede {
   margin-block-end: 0;
+  flex: 1 1 16rem;
 }
 
-.provider-admin-quotas__defaults-actions {
+/* Higher specificity so these beat .pf-v6-c-toolbar token defaults loaded later. */
+.pf-v6-c-toolbar.provider-admin-quotas__toolbar {
+  --pf-v6-c-toolbar__content-section--ColumnGap: var(--pf-t--global--spacer--sm);
+  --pf-v6-c-toolbar__content-section--RowGap: var(--pf-t--global--spacer--sm);
+  --pf-v6-c-toolbar__group--ColumnGap: var(--pf-t--global--spacer--sm);
+  --pf-v6-c-toolbar__group--RowGap: var(--pf-t--global--spacer--sm);
+  --pf-v6-c-toolbar__expandable-content--RowGap: var(--pf-t--global--spacer--sm);
+  --pf-v6-c-toolbar--PaddingBlockEnd: 0;
+  margin-block-end: var(--pf-t--global--spacer--md);
+  padding-block: 0;
+  background: transparent;
+}
+
+.provider-admin-quotas__toolbar .pf-v6-c-toolbar__content-section,
+.provider-admin-quotas__toolbar .pf-v6-c-toolbar__group {
+  flex-wrap: nowrap;
+  column-gap: var(--pf-t--global--spacer--sm);
+  row-gap: var(--pf-t--global--spacer--sm);
+}
+
+.provider-admin-quotas__toolbar-actions {
+  margin-inline-start: auto;
   flex-shrink: 0;
 }
 
-.provider-admin-quotas__defaults-status {
+.provider-admin-quotas__defaults-toolbar .provider-admin-quotas__tenant-select,
+.catalog-view-toolbar .provider-admin-quotas__tenant-select,
+.provider-admin-quotas__toolbar .provider-admin-quotas__tenant-select {
+  margin: 0;
+}
+
+.provider-admin-quotas__cell--middle {
+  vertical-align: middle;
+}
+
+/*
+ * Multi-resource request rows omit rowspan'd Tenant cells, so Resource becomes
+ * :first-child and picks up page-chrome inset. Keep it aligned with Resource above.
+ */
+.provider-admin-quotas__requests .pf-v6-c-table tbody td[data-label='Resource'] {
+  padding-inline-start: var(--pf-v6-c-table--cell--PaddingInlineStart);
+}
+
+.provider-admin-quotas__inherit {
+  color: var(--pf-t--global--text--color--subtle);
+}
+
+.provider-admin-quotas__usage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pf-t--global--spacer--xs);
   min-inline-size: 9rem;
-  text-align: end;
+}
+
+.provider-admin-quotas__usage-text {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--pf-t--global--spacer--sm);
+  font-size: var(--pf-t--global--font--size--sm);
+}
+
+.provider-admin-quotas__usage-percent {
+  color: var(--pf-t--global--text--color--subtle);
+  white-space: nowrap;
+}
+
+.provider-admin-quotas__usage-bar.pf-v6-c-progress {
+  grid-template-columns: 1fr;
 }
 
 .provider-admin-quotas__defaults-status-text {
-  margin: 0;
+  margin: 0 0 var(--pf-t--global--spacer--sm);
   color: var(--pf-t--global--text--color--status--warning--default);
   font-size: var(--pf-t--global--font--size--sm);
 }
@@ -493,6 +621,16 @@
 
 .provider-admin-quotas__all-zero-helper {
   margin-block-end: var(--pf-t--global--spacer--md);
+}
+
+.provider-admin-quotas__default-limit-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pf-t--global--spacer--md);
+}
+
+.provider-admin-quotas__default-limit-form .pf-v6-c-form__group {
+  margin-block-end: 0;
 }
 
 .tenant-admin-quotas__status,
@@ -508,6 +646,7 @@
   margin-block-end: 0;
 }
 
+.provider-admin-quotas__defaults,
 .provider-admin-quotas__profiles,
 .provider-admin-quotas__capacity,
 .provider-admin-quotas__tenants {
@@ -660,20 +799,15 @@
   max-width: 40rem;
 }
 
-.provider-admin-notifications.provider-admin-workspace-page {
-  gap: var(--pf-t--global--spacer--sm);
-}
-
-.provider-admin-notifications__tabs {
-  margin-block-start: 0;
-  margin-block-end: var(--pf-t--global--spacer--sm);
+.provider-admin-notifications__tabs.pf-v6-c-tabs {
+  margin-block: 0;
 }
 
 .provider-admin-notifications__tab-panel {
   display: flex;
   flex-direction: column;
   gap: var(--pf-t--global--spacer--md);
-  margin-block-start: 0;
+  margin-block: 0;
 }
 
 .provider-admin-notifications__section-lede {

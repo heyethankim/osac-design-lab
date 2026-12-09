@@ -18,7 +18,7 @@ const DEFAULT_VIEW_MODE: ViewMode = 'grid'
 /** Grid is the default Design Lab landing browse mode. */
 const DEFAULT_LANDING_VIEW_MODE: ViewMode = 'grid'
 /** Topology is the default Projects browse mode for tenant admin and tenant user. */
-export const DEFAULT_PROJECTS_VIEW_MODE: ProjectsViewMode = 'topology'
+export const DEFAULT_PROJECTS_VIEW_MODE: ProjectsViewMode = 'list'
 
 function isViewMode(value: string | null): value is ViewMode {
   return value === 'grid' || value === 'list'

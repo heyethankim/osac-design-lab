@@ -25,6 +25,7 @@ export const TOPIC_EXTERNAL_BILLING_ID = 'external-billing-id'
 export const TOPIC_MULTI_SERVICE_CATALOG = 'multi-service-catalog'
 export const TOPIC_TENANT_CONTEXT_SWITCHER = 'tenant-context-switcher'
 export const TOPIC_QUOTA_MANAGEMENT = 'quota-management'
+export const TOPIC_NOTIFICATIONS = 'notifications'
 
 export type DesignHubOption = {
   key: string
@@ -131,13 +132,13 @@ export const DESIGN_HUB_TOPIC_OPTIONS: Record<string, readonly DesignHubOption[]
   ],
   // Single design — no hub Design 1/2 tabs.
   [TOPIC_TENANT_CONTEXT_SWITCHER]: [],
-  /** Navigation structure Design 2 shells — switch by persona. */
+  /** Design 2 shells — switch by persona. */
   [TOPIC_QUOTA_MANAGEMENT]: [
     {
       key: 'provider-admin',
       label: 'Provider Admin',
       to: buildProviderWorkspacePath({
-        nav: 'administration-notifications',
+        nav: 'administration-quotas',
         topic: TOPIC_QUOTA_MANAGEMENT,
         design: '2',
       }),
@@ -147,8 +148,30 @@ export const DESIGN_HUB_TOPIC_OPTIONS: Record<string, readonly DesignHubOption[]
       key: 'tenant-admin',
       label: 'Tenant Admin',
       to: buildTenantAdminWorkspacePath({
-        nav: 'administration-notifications',
+        nav: 'administration-quotas',
         topic: TOPIC_QUOTA_MANAGEMENT,
+        design: '2',
+      }),
+      isCurrent: (pathname) => pathname.includes('/tenant-admin/'),
+    },
+  ],
+  [TOPIC_NOTIFICATIONS]: [
+    {
+      key: 'provider-admin',
+      label: 'Provider Admin',
+      to: buildProviderWorkspacePath({
+        nav: 'administration-notifications',
+        topic: TOPIC_NOTIFICATIONS,
+        design: '2',
+      }),
+      isCurrent: (pathname) => pathname.startsWith('/provider/'),
+    },
+    {
+      key: 'tenant-admin',
+      label: 'Tenant Admin',
+      to: buildTenantAdminWorkspacePath({
+        nav: 'administration-notifications',
+        topic: TOPIC_NOTIFICATIONS,
         design: '2',
       }),
       isCurrent: (pathname) => pathname.includes('/tenant-admin/'),
@@ -158,7 +181,7 @@ export const DESIGN_HUB_TOPIC_OPTIONS: Record<string, readonly DesignHubOption[]
       label: 'Tenant User',
       to: buildTenantUserWorkspacePath({
         nav: 'notifications',
-        topic: TOPIC_QUOTA_MANAGEMENT,
+        topic: TOPIC_NOTIFICATIONS,
         design: '2',
       }),
       isCurrent: (pathname) => pathname.includes('/tenant-user/'),

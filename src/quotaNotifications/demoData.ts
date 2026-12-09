@@ -43,6 +43,8 @@ export type QuotaDimensionId =
 export type QuotaDimension = {
   id: QuotaDimensionId
   label: string
+  /** API-style key shown under the label on Defaults. */
+  apiKey: string
   unit: string
   domainId: QuotaDomainId
 }
@@ -95,35 +97,116 @@ export const QUOTA_DOMAINS: readonly QuotaDomain[] = [
 ]
 
 export const QUOTA_DIMENSIONS: readonly QuotaDimension[] = [
-  { id: 'vcpu', label: 'vCPUs', unit: 'cores', domainId: 'vmaas' },
-  { id: 'memoryGiB', label: 'Memory', unit: 'GiB', domainId: 'vmaas' },
-  { id: 'gpuH100', label: 'GPU (H100)', unit: 'GPUs', domainId: 'vmaas' },
-  { id: 'gpuA100', label: 'GPU (A100)', unit: 'GPUs', domainId: 'vmaas' },
-  { id: 'volumeCount', label: 'Volume count', unit: 'volumes', domainId: 'blockStorage' },
+  {
+    id: 'controlPlanes',
+    label: 'Control planes',
+    apiKey: 'caas.control_planes',
+    unit: 'clusters',
+    domainId: 'caas',
+  },
+  { id: 'vcpu', label: 'vCPUs', apiKey: 'compute.vcpus', unit: 'cores', domainId: 'vmaas' },
+  {
+    id: 'memoryGiB',
+    label: 'Memory',
+    apiKey: 'compute.memory.gib',
+    unit: 'GiB',
+    domainId: 'vmaas',
+  },
+  {
+    id: 'gpuH100',
+    label: 'GPU (H100)',
+    apiKey: 'compute.gpu.nvidia.com/h100',
+    unit: 'GPUs',
+    domainId: 'vmaas',
+  },
+  {
+    id: 'gpuA100',
+    label: 'GPU (A100)',
+    apiKey: 'compute.gpu.nvidia.com/a100',
+    unit: 'GPUs',
+    domainId: 'vmaas',
+  },
+  {
+    id: 'volumeCount',
+    label: 'Volumes',
+    apiKey: 'storage.volumes',
+    unit: 'volumes',
+    domainId: 'blockStorage',
+  },
   {
     id: 'storageStandardGiB',
     label: 'Standard capacity',
+    apiKey: 'storage.standard.gib',
     unit: 'GiB',
     domainId: 'blockStorage',
   },
   {
     id: 'storagePerformanceGiB',
     label: 'Performance capacity',
+    apiKey: 'storage.performance.gib',
     unit: 'GiB',
     domainId: 'blockStorage',
   },
-  { id: 'imageCount', label: 'Uploaded images', unit: 'images', domainId: 'images' },
-  { id: 'publicIps', label: 'Public IPs', unit: 'IPs', domainId: 'networking' },
-  { id: 'natGateways', label: 'NAT gateways', unit: 'gateways', domainId: 'networking' },
+  {
+    id: 'imageCount',
+    label: 'Uploaded images',
+    apiKey: 'images.count',
+    unit: 'images',
+    domainId: 'images',
+  },
+  {
+    id: 'publicIps',
+    label: 'Public IPs',
+    apiKey: 'network.external_ips',
+    unit: 'IPs',
+    domainId: 'networking',
+  },
+  {
+    id: 'natGateways',
+    label: 'NAT gateways',
+    apiKey: 'network.nat_gateways',
+    unit: 'gateways',
+    domainId: 'networking',
+  },
   {
     id: 'virtualNetworks',
     label: 'Virtual networks',
+    apiKey: 'network.virtual_networks',
     unit: 'networks',
     domainId: 'networking',
   },
-  { id: 'bmStandard', label: 'Bare metal (standard)', unit: 'hosts', domainId: 'bmaas' },
-  { id: 'bmGpu', label: 'Bare metal (GPU)', unit: 'hosts', domainId: 'bmaas' },
-  { id: 'controlPlanes', label: 'Control planes', unit: 'clusters', domainId: 'caas' },
+  {
+    id: 'bmStandard',
+    label: 'Bare metal (standard)',
+    apiKey: 'baremetal.standard',
+    unit: 'hosts',
+    domainId: 'bmaas',
+  },
+  {
+    id: 'bmGpu',
+    label: 'Bare metal (GPU)',
+    apiKey: 'baremetal.gpu',
+    unit: 'hosts',
+    domainId: 'bmaas',
+  },
+]
+
+/** Defaults table order: clusters → VMs → storage → images → networking → bare metal. */
+export const DEFAULTS_TABLE_DIMENSION_IDS: readonly QuotaDimensionId[] = [
+  'controlPlanes',
+  'vcpu',
+  'memoryGiB',
+  'gpuH100',
+  'gpuA100',
+  'volumeCount',
+  'storageStandardGiB',
+  'storagePerformanceGiB',
+  'imageCount',
+  'publicIps',
+  'natGateways',
+  'virtualNetworks',
+  'bmStandard',
+  'bmGpu',
 ]
 
 export const QUOTA_DIMENSION_IDS: readonly QuotaDimensionId[] = QUOTA_DIMENSIONS.map(
@@ -155,6 +238,32 @@ export function createEmptyQuotaLimits(fill = 0): QuotaLimits {
     bmGpu: fill,
     controlPlanes: fill,
   }
+}
+
+/** Seed values for platform-wide defaults (tenants with no override). */
+export const PLATFORM_DEFAULT_LIMITS: QuotaLimits = {
+  ...createEmptyQuotaLimits(),
+  controlPlanes: 5,
+  vcpu: 50,
+  memoryGiB: 100,
+  gpuH100: 4,
+  gpuA100: 0,
+  volumeCount: 10,
+  storageStandardGiB: 200,
+  storagePerformanceGiB: 0,
+  imageCount: 10,
+  publicIps: 10,
+  natGateways: 5,
+  virtualNetworks: 10,
+  bmStandard: 2,
+  bmGpu: 0,
+}
+
+export function formatQuotaLimitValue(value: number, unit: string): string {
+  if (value <= 0) {
+    return 'Not set'
+  }
+  return `${value} ${unit}`
 }
 
 export function getQuotaDimension(id: QuotaDimensionId): QuotaDimension {

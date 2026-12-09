@@ -6,6 +6,7 @@ import { TenantShell } from '../components/tenant/TenantShell'
 import { DEMO_TENANT_DISPLAY_ADMIN, isDemoTenantId, type DemoTenantId } from '../demoTenant'
 import {
   TOPIC_MULTI_SERVICE_CATALOG,
+  TOPIC_NOTIFICATIONS,
   TOPIC_QUOTA_MANAGEMENT,
   TOPIC_SERVICE_ACCOUNTS,
   TOPIC_TENANT_CONTEXT_SWITCHER,
@@ -275,10 +276,15 @@ export function TenantAdminWorkspacePage() {
     topicId === TOPIC_TENANT_CONTEXT_SWITCHER && (designParam === '2' || !designParam)
   const isQuotaManagementDesign2 =
     topicId === TOPIC_QUOTA_MANAGEMENT && (designParam === '2' || !designParam)
+  const isNotificationsDesign2 =
+    topicId === TOPIC_NOTIFICATIONS && (designParam === '2' || !designParam)
   const isServiceAccountsDesign2 =
     topicId === TOPIC_SERVICE_ACCOUNTS && designParam === '2'
   const useDesign2Nav =
-    isMultiServiceCatalogDesign2 || isTenantContextSwitcher || isQuotaManagementDesign2
+    isMultiServiceCatalogDesign2 ||
+    isTenantContextSwitcher ||
+    isQuotaManagementDesign2 ||
+    isNotificationsDesign2
   const navItems = useMemo((): TenantAdminNavItem[] => {
     if (useDesign2Nav) {
       return getTenantAdminDesign2NavItems()

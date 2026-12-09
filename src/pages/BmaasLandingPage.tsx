@@ -38,6 +38,7 @@ import {
   TOPIC_FULL_VS_MAX_WIDTH,
   TOPIC_MULTI_SERVICE_CATALOG,
   TOPIC_NAVIGATION_STRUCTURE,
+  TOPIC_NOTIFICATIONS,
   TOPIC_QUOTA_MANAGEMENT,
   TOPIC_SERVICE_ACCOUNTS,
   TOPIC_TENANT_CONTEXT_SWITCHER,
@@ -123,15 +124,29 @@ const LANDING_TOPICS: TopicCard[] = [
   },
   {
     id: TOPIC_QUOTA_MANAGEMENT,
-    title: 'Quota & Notifications',
+    title: 'Quotas',
     description:
-      'Manage quotas and self-serve email, webhook, and Slack alerts for resource events.',
+      'Platform defaults, tenant overrides, project limits, and increase request workflows.',
     status: 'In review',
     jiras: [
       {
         key: 'OSAC-4500',
         href: 'https://redhat.atlassian.net/browse/OSAC-4500',
       },
+    ],
+    fixVersion: '0.6',
+    authors: 'Ethan Kim',
+    updated: BMAAS_LANDING_LAST_UPDATED,
+    personas: ['Provider Admin', 'Tenant Admin'],
+    designs: designsForTopic(TOPIC_QUOTA_MANAGEMENT),
+  },
+  {
+    id: TOPIC_NOTIFICATIONS,
+    title: 'Notifications',
+    description:
+      'Self-serve email, webhook, and Slack alerts for resource events, plus platform broadcasts.',
+    status: 'In review',
+    jiras: [
       {
         key: 'OSAC-75',
         href: 'https://redhat.atlassian.net/browse/OSAC-75',
@@ -141,7 +156,7 @@ const LANDING_TOPICS: TopicCard[] = [
     authors: 'Ethan Kim',
     updated: BMAAS_LANDING_LAST_UPDATED,
     personas: ['Provider Admin', 'Tenant Admin', 'Tenant User'],
-    designs: designsForTopic(TOPIC_QUOTA_MANAGEMENT),
+    designs: designsForTopic(TOPIC_NOTIFICATIONS),
   },
   {
     id: TOPIC_EXTERNAL_BILLING_ID,
