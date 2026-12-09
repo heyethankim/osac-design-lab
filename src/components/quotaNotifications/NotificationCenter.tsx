@@ -2,9 +2,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Button,
+  Dropdown,
+  DropdownItem,
+  DropdownList,
   EmptyState,
   EmptyStateBody,
   EmptyStateVariant,
+  MenuToggle,
   NotificationBadge,
   NotificationBadgeVariant,
   NotificationDrawer,
@@ -19,7 +23,7 @@ import {
   Switch,
   Title,
 } from '@patternfly/react-core'
-import { TimesIcon } from '@patternfly/react-icons/dist/esm/icons/times-icon'
+import { EllipsisVIcon } from '@patternfly/react-icons/dist/esm/icons/ellipsis-v-icon'
 import {
   DEMO_NOTIFICATIONS,
   type DemoNotification,
@@ -164,10 +168,14 @@ export function NotificationCenter({
   const [announcementTick, setAnnouncementTick] = useState(0)
   const [dismissedIds, setDismissedIds] = useState<ReadonlySet<string>>(() => new Set())
   const [readIds, setReadIds] = useState<ReadonlySet<string>>(() => new Set())
+  const [openKebabId, setOpenKebabId] = useState<string | null>(null)
+  const [isHeaderKebabOpen, setIsHeaderKebabOpen] = useState(false)
 
   useEffect(() => {
     setDismissedIds(new Set())
     setReadIds(new Set())
+    setOpenKebabId(null)
+    setIsHeaderKebabOpen(false)
   }, [persona])
 
   useEffect(() => {
@@ -249,6 +257,10 @@ export function NotificationCenter({
     setDismissedIds((current) => new Set([...current, item.id]))
   }
 
+  const handleMarkAllAsRead = () => {
+    setReadIds((current) => new Set([...current, ...items.map((item) => item.id)]))
+  }
+
   const handleClearAll = () => {
     setDismissedIds((current) => new Set([...current, ...items.map((item) => item.id)]))
   }
@@ -261,59 +273,83 @@ export function NotificationCenter({
 
   const renderList = (list: DemoNotification[], isHidden: boolean) => (
     <NotificationDrawerList isHidden={isHidden}>
-      {list.map((item) => (
-        <NotificationDrawerListItem
-          key={item.id}
-          variant={severityVariant(item.severity)}
-          isRead={!item.unread}
-          isHoverable
-          onClick={() => handleAction(item)}
-        >
-          <NotificationDrawerListItemHeader
+      {list.map((item) => {
+        const isKebabOpen = openKebabId === item.id
+        return (
+          <NotificationDrawerListItem
+            key={item.id}
             variant={severityVariant(item.severity)}
-            title={item.title}
-            srTitle={`${item.severity} notification:`}
+            isRead={!item.unread}
+            isHoverable
+            onClick={() => handleAction(item)}
           >
-            <Button
-              variant="plain"
-              aria-label={`Dismiss ${item.title}`}
-              className="osac-notification-center__dismiss"
-              onClick={(event) => {
-                event.stopPropagation()
-                handleDismiss(item)
-              }}
-              icon={<TimesIcon />}
-            />
-          </NotificationDrawerListItemHeader>
-          <NotificationDrawerListItemBody timestamp={item.timestamp}>
-            {item.description}
-            <div className="osac-notification-center__action">
-              {item.unread ? (
+            <NotificationDrawerListItemHeader
+              variant={severityVariant(item.severity)}
+              title={item.title}
+              srTitle={`${item.severity} notification:`}
+            >
+              <Dropdown
+                isOpen={isKebabOpen}
+                onOpenChange={(open) => setOpenKebabId(open ? item.id : null)}
+                onSelect={() => setOpenKebabId(null)}
+                popperProps={{ position: 'right' }}
+                toggle={(toggleRef) => (
+                  <MenuToggle
+                    ref={toggleRef}
+                    variant="plain"
+                    isExpanded={isKebabOpen}
+                    aria-label={`Actions for ${item.title}`}
+                    className="osac-notification-center__kebab"
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      setOpenKebabId(isKebabOpen ? null : item.id)
+                    }}
+                    icon={<EllipsisVIcon />}
+                  />
+                )}
+              >
+                <DropdownList>
+                  {item.unread ? (
+                    <DropdownItem
+                      value="mark-as-read"
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        handleMarkAsRead(item)
+                      }}
+                    >
+                      Mark as read
+                    </DropdownItem>
+                  ) : null}
+                  <DropdownItem
+                    value="dismiss"
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      handleDismiss(item)
+                    }}
+                  >
+                    Dismiss
+                  </DropdownItem>
+                </DropdownList>
+              </Dropdown>
+            </NotificationDrawerListItemHeader>
+            <NotificationDrawerListItemBody timestamp={item.timestamp}>
+              {item.description}
+              <div className="osac-notification-center__action">
                 <Button
                   variant="link"
                   isInline
                   onClick={(event) => {
                     event.stopPropagation()
-                    handleMarkAsRead(item)
+                    handleAction(item)
                   }}
                 >
-                  Mark as read
+                  {item.actionLabel}
                 </Button>
-              ) : null}
-              <Button
-                variant="link"
-                isInline
-                onClick={(event) => {
-                  event.stopPropagation()
-                  handleAction(item)
-                }}
-              >
-                {item.actionLabel}
-              </Button>
-            </div>
-          </NotificationDrawerListItemBody>
-        </NotificationDrawerListItem>
-      ))}
+              </div>
+            </NotificationDrawerListItemBody>
+          </NotificationDrawerListItem>
+        )
+      })}
     </NotificationDrawerList>
   )
 
@@ -342,9 +378,34 @@ export function NotificationCenter({
                   onClose={() => handleOpenChange(false)}
                 >
                   {items.length > 0 ? (
-                    <Button variant="link" isInline onClick={handleClearAll}>
-                      Clear all
-                    </Button>
+                    <Dropdown
+                      isOpen={isHeaderKebabOpen}
+                      onOpenChange={setIsHeaderKebabOpen}
+                      onSelect={() => setIsHeaderKebabOpen(false)}
+                      popperProps={{ position: 'right' }}
+                      toggle={(toggleRef) => (
+                        <MenuToggle
+                          ref={toggleRef}
+                          variant="plain"
+                          isExpanded={isHeaderKebabOpen}
+                          aria-label="Notification drawer actions"
+                          className="osac-notification-center__header-kebab"
+                          onClick={() => setIsHeaderKebabOpen((open) => !open)}
+                          icon={<EllipsisVIcon />}
+                        />
+                      )}
+                    >
+                      <DropdownList>
+                        {unreadCount > 0 ? (
+                          <DropdownItem value="mark-all-read" onClick={handleMarkAllAsRead}>
+                            Mark all read
+                          </DropdownItem>
+                        ) : null}
+                        <DropdownItem value="clear-all" onClick={handleClearAll}>
+                          Clear all
+                        </DropdownItem>
+                      </DropdownList>
+                    </Dropdown>
                   ) : null}
                 </NotificationDrawerHeader>
                 {onNavigate ? (

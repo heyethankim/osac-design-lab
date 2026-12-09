@@ -1017,8 +1017,10 @@
 
 .osac-notification-center__drawer .pf-v6-c-notification-drawer__header-status {
   white-space: nowrap;
+  color: var(--pf-t--global--text--color--subtle);
   font-size: var(--pf-t--global--font--size--sm);
   line-height: var(--pf-t--global--font--line-height--sm);
+  font-weight: var(--pf-t--global--font--weight--body--default);
 }
 
 .osac-notification-center__drawer .pf-v6-c-notification-drawer__header-action {
@@ -1047,7 +1049,7 @@
   margin-block-start: var(--pf-t--global--spacer--xs);
 }
 
-.osac-notification-center__dismiss {
+.osac-notification-center__kebab {
   margin-inline-start: var(--pf-t--global--spacer--sm);
 }
 
