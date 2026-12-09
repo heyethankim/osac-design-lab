@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, Content } from '@patternfly/react-core'
+import { Button } from '@patternfly/react-core'
 import { PlusIcon } from '@patternfly/react-icons/dist/esm/icons/plus-icon'
 import { TenantAdminWorkspacePageHeader } from '../../components/tenant-admin/TenantAdminWorkspacePageHeader'
 import { CreateSubscriptionWizard } from '../../components/quotaNotifications/CreateSubscriptionWizard'
@@ -101,9 +101,6 @@ export function TenantUserNotificationsPage() {
           </Button>
         }
       />
-      <Content component="p" className="tenant-admin-notifications__api-hint">
-        Personal only. Team rules are managed by Tenant Admin.
-      </Content>
       <NotificationSubscriptionsHub
         owner="tenant-user"
         onOpenDetails={openDetails}

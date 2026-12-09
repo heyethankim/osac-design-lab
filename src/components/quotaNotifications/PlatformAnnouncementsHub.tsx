@@ -12,7 +12,7 @@ import {
   SearchInput,
   Title,
 } from '@patternfly/react-core'
-import { Table, Tbody, Td, Th, Thead, Tr } from '@patternfly/react-table'
+import { ActionsColumn, Table, Tbody, Td, Th, Thead, Tr, type IAction } from '@patternfly/react-table'
 import { CatalogFilterEmptyState } from '../catalog/CatalogFilterEmptyState'
 import { CatalogFilterResultsSummary } from '../catalog/CatalogFilterResultsSummary'
 import { CatalogSpecRowsList } from '../catalog/CatalogSpecRowsList'
@@ -26,9 +26,10 @@ import {
   setAdministrationViewMode,
   type ViewMode,
 } from '../../catalog/viewMode'
-import type {
-  PlatformAnnouncement,
-  PlatformAnnouncementSeverity,
+import {
+  deletePlatformAnnouncement,
+  type PlatformAnnouncement,
+  type PlatformAnnouncementSeverity,
 } from '../../quotaNotifications/platformAnnouncements'
 
 type SeverityFilter = 'all' | PlatformAnnouncementSeverity
@@ -36,6 +37,7 @@ type SeverityFilter = 'all' | PlatformAnnouncementSeverity
 type PlatformAnnouncementsHubProps = {
   announcements: readonly PlatformAnnouncement[]
   onBroadcast: () => void
+  onDeleted?: () => void
 }
 
 function severityLabelColor(severity: PlatformAnnouncementSeverity) {
@@ -84,6 +86,7 @@ function filterAnnouncements(
 export function PlatformAnnouncementsHub({
   announcements,
   onBroadcast,
+  onDeleted,
 }: PlatformAnnouncementsHubProps) {
   const [searchValue, setSearchValue] = useState('')
   const [selectedSeverity, setSelectedSeverity] = useState<SeverityFilter>('all')
@@ -93,6 +96,18 @@ export function PlatformAnnouncementsHub({
     () => filterAnnouncements(announcements, searchValue, selectedSeverity),
     [announcements, searchValue, selectedSeverity],
   )
+
+  const getRowActions = (item: PlatformAnnouncement): IAction[] => [
+    {
+      title: 'Delete',
+      isDanger: true,
+      onClick: () => {
+        if (deletePlatformAnnouncement(item.id)) {
+          onDeleted?.()
+        }
+      },
+    },
+  ]
 
   const filterDescriptionParts = useMemo(
     () => buildAnnouncementFilterParts(searchValue, selectedSeverity),
@@ -189,6 +204,7 @@ export function PlatformAnnouncementsHub({
                       >
                         {item.severity}
                       </Label>
+                      <ActionsColumn items={getRowActions(item)} />
                     </div>
                   </div>
                   <Title headingLevel="h3" size="md">
@@ -231,6 +247,7 @@ export function PlatformAnnouncementsHub({
                 <Th>Severity</Th>
                 <Th>When</Th>
                 <Th>Actor</Th>
+                <Th screenReaderText="Actions" />
               </Tr>
             </Thead>
             <Tbody>
@@ -251,6 +268,9 @@ export function PlatformAnnouncementsHub({
                   </Td>
                   <Td dataLabel="When">{item.timestampLabel}</Td>
                   <Td dataLabel="Actor">{item.actor}</Td>
+                  <Td isActionCell>
+                    <ActionsColumn items={getRowActions(item)} />
+                  </Td>
                 </Tr>
               ))}
             </Tbody>

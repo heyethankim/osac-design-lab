@@ -88,8 +88,8 @@ function RuleStatusSwitch({
     <Tooltip content={RULE_STATUS_TOOLTIP}>
       <Switch
         id={id}
-        aria-label={enabled ? 'Active' : 'Paused'}
-        label={enabled ? 'Active' : 'Paused'}
+        aria-label={enabled ? 'Active' : 'Inactive'}
+        label={enabled ? 'Active' : 'Inactive'}
         isChecked={enabled}
         onChange={(_event, checked) => onToggle(checked)}
       />
@@ -199,7 +199,7 @@ export function NotificationSubscriptionsHub({
           >
             <FormSelectOption value="all" label="All statuses" />
             <FormSelectOption value="active" label="Active" />
-            <FormSelectOption value="paused" label="Paused" />
+            <FormSelectOption value="inactive" label="Inactive" />
           </FormSelect>
           <SearchInput
             className="catalog-search"

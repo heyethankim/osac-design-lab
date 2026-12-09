@@ -89,7 +89,7 @@ describe('notification subscriptions (prototype)', () => {
 
     const all = listSubscriptions('tenant-admin')
     expect(filterSubscriptions(all, '', 'email', 'all')).toHaveLength(1)
-    expect(filterSubscriptions(all, '', 'all', 'paused')).toEqual([
+    expect(filterSubscriptions(all, '', 'all', 'inactive')).toEqual([
       expect.objectContaining({ id: slack.id }),
     ])
     expect(filterSubscriptions(all, 'ops@', 'all', 'all')).toHaveLength(1)

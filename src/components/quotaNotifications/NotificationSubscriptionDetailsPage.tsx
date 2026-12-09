@@ -247,7 +247,7 @@ export function NotificationSubscriptionDetailsPage({
                 <Tooltip content="Controls whether this rule evaluates incoming events and sends alerts.">
                   <Switch
                     id="notification-detail-enabled"
-                    label={subscription.enabled ? 'Active' : 'Paused'}
+                    label={subscription.enabled ? 'Active' : 'Inactive'}
                     isChecked={subscription.enabled}
                     onChange={(_event, checked) => handleToggleEnabled(checked)}
                   />
@@ -393,7 +393,7 @@ export function NotificationSubscriptionDetailsPage({
                   <Tooltip content="Controls whether this rule evaluates incoming events and sends alerts.">
                     <Switch
                       id={`notification-detail-status-${subscription.id}`}
-                      label={subscription.enabled ? 'Active' : 'Paused'}
+                      label={subscription.enabled ? 'Active' : 'Inactive'}
                       isChecked={subscription.enabled}
                       onChange={(_event, checked) => handleToggleEnabled(checked)}
                     />

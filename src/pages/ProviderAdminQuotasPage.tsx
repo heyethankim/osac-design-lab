@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  Alert,
   Badge,
   Button,
   Card,
@@ -65,6 +66,14 @@ type SavedProfileId = Exclude<QuotaProfileId, 'custom'>
 function limitsEqual(left: QuotaLimits, right: QuotaLimits): boolean {
   return ASSIGN_RESOURCES.every((id) => left[id] === right[id])
 }
+
+/** Unconfigured / safeguard: every dimension at 0 blocks provisioning until capacity is assigned. */
+function isAllZeroLimits(limits: QuotaLimits): boolean {
+  return ASSIGN_RESOURCES.every((id) => limits[id] <= 0)
+}
+
+const ALL_ZERO_PROFILE_HELPER =
+  'All dimensions are 0. Tenants using this profile cannot provision until capacity is assigned.'
 
 export function ProviderAdminQuotasPage() {
   const [activeTab, setActiveTab] = useState<QuotasTabId>('defaults')
@@ -134,8 +143,14 @@ export function ProviderAdminQuotasPage() {
     setProfiles(listQuotaProfiles())
     setDraftLimits({ ...saved.limits })
     setAuditEvents(listQuotaAuditEvents())
-    setStatusMessage(`${saved.label} profile saved`)
+    setStatusMessage(
+      isAllZeroLimits(saved.limits)
+        ? `${saved.label} profile saved with all dimensions at 0`
+        : `${saved.label} profile saved`,
+    )
   }
+
+  const showAllZeroHelper = profileId !== 'unlimited' && isAllZeroLimits(draftLimits)
 
   const handleDiscardDefaults = () => {
     setDraftLimits({ ...savedProfile.limits })
@@ -235,6 +250,15 @@ export function ProviderAdminQuotasPage() {
                 </Button>
               </Flex>
             </div>
+
+            {showAllZeroHelper ? (
+              <Alert
+                variant="warning"
+                isInline
+                title={ALL_ZERO_PROFILE_HELPER}
+                className="provider-admin-quotas__all-zero-helper"
+              />
+            ) : null}
 
             <div className="provider-admin-quotas__limits-by-domain">
               {QUOTA_DOMAINS.map((domain) => (

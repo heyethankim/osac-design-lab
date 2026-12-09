@@ -19,6 +19,7 @@ import {
   Switch,
   Title,
 } from '@patternfly/react-core'
+import { TimesIcon } from '@patternfly/react-icons/dist/esm/icons/times-icon'
 import {
   DEMO_NOTIFICATIONS,
   type DemoNotification,
@@ -160,17 +161,27 @@ export function NotificationCenter({
   const [criticalExpanded, setCriticalExpanded] = useState(true)
   const [otherExpanded, setOtherExpanded] = useState(true)
   const [criticalOnly, setCriticalOnly] = useState(false)
-  const [items, setItems] = useState(() => inboxItemsForPersona(persona))
+  const [announcementTick, setAnnouncementTick] = useState(0)
+  const [dismissedIds, setDismissedIds] = useState<ReadonlySet<string>>(() => new Set())
+  const [readIds, setReadIds] = useState<ReadonlySet<string>>(() => new Set())
 
   useEffect(() => {
-    setItems(inboxItemsForPersona(persona))
+    setDismissedIds(new Set())
+    setReadIds(new Set())
   }, [persona])
 
   useEffect(() => {
-    const refresh = () => setItems(inboxItemsForPersona(persona))
+    const refresh = () => setAnnouncementTick((tick) => tick + 1)
     window.addEventListener('osac-announcements-changed', refresh)
     return () => window.removeEventListener('osac-announcements-changed', refresh)
-  }, [persona])
+  }, [])
+
+  const items = useMemo(() => {
+    void announcementTick
+    return inboxItemsForPersona(persona)
+      .filter((item) => !dismissedIds.has(item.id))
+      .map((item) => (readIds.has(item.id) ? { ...item, unread: false } : item))
+  }, [persona, announcementTick, dismissedIds, readIds])
 
   const criticalItems = useMemo(
     () => items.filter((item) => item.severity === 'critical' || item.attentionNeeded),
@@ -180,6 +191,8 @@ export function NotificationCenter({
     () => items.filter((item) => item.severity !== 'critical' && !item.attentionNeeded),
     [items],
   )
+
+  const unreadCount = items.filter((item) => item.unread).length
 
   const badgeVariant =
     criticalItems.some((item) => item.attentionNeeded || item.unread)
@@ -225,23 +238,23 @@ export function NotificationCenter({
     onExpandedChange?.(open)
     if (open) {
       setPanelTop(measureMastheadBottom())
-      // OCP-style: opening marks informational notices read; critical stays unresolved.
-      setItems((current) =>
-        current.map((item) =>
-          item.severity === 'critical' || item.attentionNeeded
-            ? item
-            : { ...item, unread: false },
-        ),
-      )
     }
   }
 
+  const handleMarkAsRead = (item: DemoNotification) => {
+    setReadIds((current) => new Set([...current, item.id]))
+  }
+
+  const handleDismiss = (item: DemoNotification) => {
+    setDismissedIds((current) => new Set([...current, item.id]))
+  }
+
+  const handleClearAll = () => {
+    setDismissedIds((current) => new Set([...current, ...items.map((item) => item.id)]))
+  }
+
   const handleAction = (item: DemoNotification) => {
-    setItems((current) =>
-      current.map((entry) =>
-        entry.id === item.id ? { ...entry, unread: false } : entry,
-      ),
-    )
+    handleMarkAsRead(item)
     setIsOpen(false)
     onNavigate?.(sanitizeNotificationNavTarget(persona, item.navTarget))
   }
@@ -260,10 +273,33 @@ export function NotificationCenter({
             variant={severityVariant(item.severity)}
             title={item.title}
             srTitle={`${item.severity} notification:`}
-          />
+          >
+            <Button
+              variant="plain"
+              aria-label={`Dismiss ${item.title}`}
+              className="osac-notification-center__dismiss"
+              onClick={(event) => {
+                event.stopPropagation()
+                handleDismiss(item)
+              }}
+              icon={<TimesIcon />}
+            />
+          </NotificationDrawerListItemHeader>
           <NotificationDrawerListItemBody timestamp={item.timestamp}>
             {item.description}
             <div className="osac-notification-center__action">
+              {item.unread ? (
+                <Button
+                  variant="link"
+                  isInline
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    handleMarkAsRead(item)
+                  }}
+                >
+                  Mark as read
+                </Button>
+              ) : null}
               <Button
                 variant="link"
                 isInline
@@ -302,9 +338,17 @@ export function NotificationCenter({
               <NotificationDrawer className="osac-notification-center__drawer">
                 <NotificationDrawerHeader
                   title="Notifications"
+                  customText={unreadCount > 0 ? `${unreadCount} unread` : undefined}
                   onClose={() => handleOpenChange(false)}
                 >
-                  {onNavigate ? (
+                  {items.length > 0 ? (
+                    <Button variant="link" isInline onClick={handleClearAll}>
+                      Clear all
+                    </Button>
+                  ) : null}
+                </NotificationDrawerHeader>
+                {onNavigate ? (
+                  <div className="osac-notification-center__subheader">
                     <Button
                       variant="link"
                       isInline
@@ -313,10 +357,10 @@ export function NotificationCenter({
                         onNavigate(notificationsPageForPersona(persona))
                       }}
                     >
-                      Manage notifications
+                      Manage notification rules
                     </Button>
-                  ) : null}
-                </NotificationDrawerHeader>
+                  </div>
+                ) : null}
                 <NotificationDrawerBody>
                   {items.length === 0 ? (
                     <EmptyState variant={EmptyStateVariant.full}>

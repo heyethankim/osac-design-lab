@@ -203,7 +203,11 @@ export function ProviderAdminNotificationsPage() {
             One-time announcements for maintenance windows and system alerts. These land in tenant
             inboxes and are not notification rules.
           </Content>
-          <PlatformAnnouncementsHub announcements={announcements} onBroadcast={openBroadcast} />
+          <PlatformAnnouncementsHub
+            announcements={announcements}
+            onBroadcast={openBroadcast}
+            onDeleted={() => setAnnouncements(listPlatformAnnouncements())}
+          />
         </div>
       )}
 

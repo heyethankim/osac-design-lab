@@ -428,7 +428,7 @@ export function channelLabel(channel: NotificationChannel): string {
 }
 
 export type NotificationChannelFilter = 'all' | NotificationChannel
-export type NotificationStatusFilter = 'all' | 'active' | 'paused'
+export type NotificationStatusFilter = 'all' | 'active' | 'inactive'
 
 export function channelFilterLabel(channel: NotificationChannelFilter): string {
   return channel === 'all' ? 'All channels' : channelLabel(channel)
@@ -440,8 +440,8 @@ export function statusFilterLabel(status: NotificationStatusFilter): string {
       return 'All statuses'
     case 'active':
       return 'Active'
-    case 'paused':
-      return 'Paused'
+    case 'inactive':
+      return 'Inactive'
   }
 }
 
@@ -484,7 +484,7 @@ export function filterSubscriptions(
       return false
     }
 
-    if (selectedStatus === 'paused' && subscription.enabled) {
+    if (selectedStatus === 'inactive' && subscription.enabled) {
       return false
     }
 

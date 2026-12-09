@@ -54,6 +54,12 @@ export function listPlatformAnnouncements(): PlatformAnnouncement[] {
   return readJson().slice().sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
 }
 
+function emitAnnouncementsChanged(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('osac-announcements-changed'))
+  }
+}
+
 export function createPlatformAnnouncement(input: {
   title: string
   body: string
@@ -70,10 +76,20 @@ export function createPlatformAnnouncement(input: {
   }
   const all = [next, ...listPlatformAnnouncements()]
   writeJson(all)
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new Event('osac-announcements-changed'))
-  }
+  emitAnnouncementsChanged()
   return next
+}
+
+/** v1 broadcasts support create and delete only — no schedule, expire, or archive. */
+export function deletePlatformAnnouncement(id: string): boolean {
+  const current = listPlatformAnnouncements()
+  const remaining = current.filter((item) => item.id !== id)
+  if (remaining.length === current.length) {
+    return false
+  }
+  writeJson(remaining)
+  emitAnnouncementsChanged()
+  return true
 }
 
 export function resetPlatformAnnouncementsStore(): void {
