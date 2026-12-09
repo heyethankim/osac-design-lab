@@ -35,6 +35,7 @@ import { FilterIcon } from '@patternfly/react-icons/dist/esm/icons/filter-icon'
 import { FolderIcon } from '@patternfly/react-icons/dist/esm/icons/folder-icon'
 import {
   ActionsColumn,
+  SortByDirection,
   Table,
   Tbody,
   Td,
@@ -42,6 +43,7 @@ import {
   Thead,
   Tr,
   type IAction,
+  type ThProps,
 } from '@patternfly/react-table'
 import { CatalogFilterEmptyState } from '../../components/catalog/CatalogFilterEmptyState'
 import { CatalogFilterResultsSummary } from '../../components/catalog/CatalogFilterResultsSummary'
@@ -160,6 +162,46 @@ function requestStatusColor(status: QuotaIncreaseRequest['status']): 'orange' | 
   return 'red'
 }
 
+function statusSortRank(state: QuotaDimensionState): number {
+  if (state === 'zero-default') {
+    return 0
+  }
+  if (state === 'healthy') {
+    return 1
+  }
+  if (state === 'warning') {
+    return 2
+  }
+  return 3
+}
+
+function requestStatusSortRank(status: QuotaIncreaseRequest['status']): number {
+  if (status === 'pending') {
+    return 0
+  }
+  if (status === 'approved') {
+    return 1
+  }
+  return 2
+}
+
+function compareSortValues(
+  aValue: string | number,
+  bValue: string | number,
+  direction: 'asc' | 'desc',
+): number {
+  const result =
+    typeof aValue === 'number' && typeof bValue === 'number'
+      ? aValue - bValue
+      : String(aValue).localeCompare(String(bValue), undefined, { sensitivity: 'base' })
+  return direction === SortByDirection.asc ? result : -result
+}
+
+type TableSortState = {
+  index: number | null
+  direction: 'asc' | 'desc' | null
+}
+
 type TenantAdminQuotasPageProps = {
   tenantSlug: string
   /** Open the Projects tab on this project (from Projects & teams). */
@@ -200,17 +242,20 @@ export function TenantAdminQuotasPage({
   const [limitsServiceFilter, setLimitsServiceFilter] = useState<ServiceFilter>('all')
   const [limitsStatusFilter, setLimitsStatusFilter] = useState<StatusFilter>('all')
   const [limitsFiltersExpanded, setLimitsFiltersExpanded] = useState(false)
+  const [limitsSort, setLimitsSort] = useState<TableSortState>({ index: null, direction: null })
 
   const [projectsSearch, setProjectsSearch] = useState('')
   const [projectsServiceFilter, setProjectsServiceFilter] = useState<ServiceFilter>('all')
   const [projectsLimitFilter, setProjectsLimitFilter] = useState<ProjectLimitFilter>('all')
   const [projectsStatusFilter, setProjectsStatusFilter] = useState<StatusFilter>('all')
   const [projectsFiltersExpanded, setProjectsFiltersExpanded] = useState(false)
+  const [projectsSort, setProjectsSort] = useState<TableSortState>({ index: null, direction: null })
 
   const [requestsSearch, setRequestsSearch] = useState('')
   const [requestsServiceFilter, setRequestsServiceFilter] = useState<ServiceFilter>('all')
   const [requestsStatusFilter, setRequestsStatusFilter] = useState<RequestsStatusFilter>('all')
   const [requestsFiltersExpanded, setRequestsFiltersExpanded] = useState(false)
+  const [requestsSort, setRequestsSort] = useState<TableSortState>({ index: null, direction: null })
 
   const [isRequestOpen, setIsRequestOpen] = useState(false)
   const [isProjectLimitOpen, setIsProjectLimitOpen] = useState(false)
@@ -403,6 +448,37 @@ export function TenantAdminQuotasPage({
     setLimitsStatusFilter('all')
   }
 
+  const sortedLimitRows = useMemo(() => {
+    if (limitsSort.index === null || limitsSort.direction === null) {
+      return filteredLimitRows
+    }
+    const index = limitsSort.index
+    const direction = limitsSort.direction
+    return filteredLimitRows.slice().sort((left, right) => {
+      const values: (string | number)[][] = [
+        [left.dimension.label, right.dimension.label],
+        [left.service, right.service],
+        [left.limit, right.limit],
+        [left.percent, right.percent],
+        [statusSortRank(left.state), statusSortRank(right.state)],
+      ]
+      const [aValue, bValue] = values[index] ?? [left.dimension.label, right.dimension.label]
+      return compareSortValues(aValue, bValue, direction)
+    })
+  }, [filteredLimitRows, limitsSort])
+
+  const getLimitsSortParams = (columnIndex: number): ThProps['sort'] => ({
+    sortBy: {
+      index: limitsSort.index ?? undefined,
+      direction: limitsSort.direction ?? undefined,
+      defaultDirection: SortByDirection.asc,
+    },
+    onSort: (_event, nextIndex, direction) => {
+      setLimitsSort({ index: nextIndex, direction })
+    },
+    columnIndex,
+  })
+
   const projectRows = useMemo<ProjectRow[]>(() => {
     if (!selectedProject) {
       return []
@@ -507,6 +583,75 @@ export function TenantAdminQuotasPage({
     setProjectsLimitFilter('all')
     setProjectsStatusFilter('all')
   }
+
+  const sortedProjectRows = useMemo(() => {
+    if (projectsSort.index === null || projectsSort.direction === null) {
+      return filteredProjectRows
+    }
+    const index = projectsSort.index
+    const direction = projectsSort.direction
+    return filteredProjectRows.slice().sort((left, right) => {
+      const values: (string | number)[][] = [
+        [left.dimension.label, right.dimension.label],
+        [left.service, right.service],
+        [left.ceiling, right.ceiling],
+        [
+          left.hasProjectLimit ? (left.projectLimit ?? 0) : -1,
+          right.hasProjectLimit ? (right.projectLimit ?? 0) : -1,
+        ],
+        [left.percent, right.percent],
+        [statusSortRank(left.state), statusSortRank(right.state)],
+      ]
+      const [aValue, bValue] = values[index] ?? [left.dimension.label, right.dimension.label]
+      return compareSortValues(aValue, bValue, direction)
+    })
+  }, [filteredProjectRows, projectsSort])
+
+  const getProjectsSortParams = (columnIndex: number): ThProps['sort'] => ({
+    sortBy: {
+      index: projectsSort.index ?? undefined,
+      direction: projectsSort.direction ?? undefined,
+      defaultDirection: SortByDirection.asc,
+    },
+    onSort: (_event, nextIndex, direction) => {
+      setProjectsSort({ index: nextIndex, direction })
+    },
+    columnIndex,
+  })
+
+  const sortedRequestRows = useMemo(() => {
+    if (requestsSort.index === null || requestsSort.direction === null) {
+      return filteredRequestRows
+    }
+    const index = requestsSort.index
+    const direction = requestsSort.direction
+    return filteredRequestRows.slice().sort((left, right) => {
+      const values: (string | number)[][] = [
+        [left.dimension.label, right.dimension.label],
+        [left.service, right.service],
+        [left.amount, right.amount],
+        [left.request.requestedBy, right.request.requestedBy],
+        [
+          requestStatusSortRank(left.request.status),
+          requestStatusSortRank(right.request.status),
+        ],
+      ]
+      const [aValue, bValue] = values[index] ?? [left.dimension.label, right.dimension.label]
+      return compareSortValues(aValue, bValue, direction)
+    })
+  }, [filteredRequestRows, requestsSort])
+
+  const getRequestsSortParams = (columnIndex: number): ThProps['sort'] => ({
+    sortBy: {
+      index: requestsSort.index ?? undefined,
+      direction: requestsSort.direction ?? undefined,
+      defaultDirection: SortByDirection.asc,
+    },
+    onSort: (_event, nextIndex, direction) => {
+      setRequestsSort({ index: nextIndex, direction })
+    },
+    columnIndex,
+  })
 
   const modalResources = resourcesForService(modalServiceId)
   const modalDimension = getQuotaDimension(modalDimensionId)
@@ -768,7 +913,7 @@ export function TenantAdminQuotasPage({
           ) : (
             <>
               <CatalogFilterResultsSummary
-                filteredCount={filteredLimitRows.length}
+                filteredCount={sortedLimitRows.length}
                 totalCount={limitRows.length}
                 singular="resource"
                 plural="resources"
@@ -780,16 +925,16 @@ export function TenantAdminQuotasPage({
               <Table aria-label="Tenant quota limits" className="provider-admin-quotas__table">
                 <Thead>
                   <Tr>
-                    <Th>Resource</Th>
-                    <Th>Service</Th>
-                    <Th>Limit</Th>
-                    <Th>Usage</Th>
-                    <Th>Status</Th>
+                    <Th sort={getLimitsSortParams(0)}>Resource</Th>
+                    <Th sort={getLimitsSortParams(1)}>Service</Th>
+                    <Th sort={getLimitsSortParams(2)}>Limit</Th>
+                    <Th sort={getLimitsSortParams(3)}>Usage</Th>
+                    <Th sort={getLimitsSortParams(4)}>Status</Th>
                     <Th screenReaderText="Actions" />
                   </Tr>
                 </Thead>
                 <Tbody>
-                  {filteredLimitRows.map((row) => {
+                  {sortedLimitRows.map((row) => {
                     const status = statusLabel(row.state)
                     return (
                       <Tr key={row.dimensionId}>
@@ -1030,7 +1175,7 @@ export function TenantAdminQuotasPage({
           ) : (
             <>
               <CatalogFilterResultsSummary
-                filteredCount={filteredProjectRows.length}
+                filteredCount={sortedProjectRows.length}
                 totalCount={projectRows.length}
                 singular="resource"
                 plural="resources"
@@ -1045,17 +1190,17 @@ export function TenantAdminQuotasPage({
               >
                 <Thead>
                   <Tr>
-                    <Th>Resource</Th>
-                    <Th>Service</Th>
-                    <Th>Ceiling</Th>
-                    <Th>Project limit</Th>
-                    <Th>Usage</Th>
-                    <Th>Status</Th>
+                    <Th sort={getProjectsSortParams(0)}>Resource</Th>
+                    <Th sort={getProjectsSortParams(1)}>Service</Th>
+                    <Th sort={getProjectsSortParams(2)}>Ceiling</Th>
+                    <Th sort={getProjectsSortParams(3)}>Project limit</Th>
+                    <Th sort={getProjectsSortParams(4)}>Usage</Th>
+                    <Th sort={getProjectsSortParams(5)}>Status</Th>
                     <Th screenReaderText="Actions" />
                   </Tr>
                 </Thead>
                 <Tbody>
-                  {filteredProjectRows.map((row) => {
+                  {sortedProjectRows.map((row) => {
                     const status = statusLabel(row.state)
                     return (
                       <Tr key={row.dimensionId}>
@@ -1218,7 +1363,7 @@ export function TenantAdminQuotasPage({
           ) : (
             <>
               <CatalogFilterResultsSummary
-                filteredCount={filteredRequestRows.length}
+                filteredCount={sortedRequestRows.length}
                 totalCount={requestRows.length}
                 singular="request"
                 plural="requests"
@@ -1233,15 +1378,15 @@ export function TenantAdminQuotasPage({
               >
                 <Thead>
                   <Tr>
-                    <Th>Resource</Th>
-                    <Th>Service</Th>
-                    <Th>Requested limit</Th>
-                    <Th>Requested by</Th>
-                    <Th>Status</Th>
+                    <Th sort={getRequestsSortParams(0)}>Resource</Th>
+                    <Th sort={getRequestsSortParams(1)}>Service</Th>
+                    <Th sort={getRequestsSortParams(2)}>Requested limit</Th>
+                    <Th sort={getRequestsSortParams(3)}>Requested by</Th>
+                    <Th sort={getRequestsSortParams(4)}>Status</Th>
                   </Tr>
                 </Thead>
                 <Tbody>
-                  {filteredRequestRows.map((row) => {
+                  {sortedRequestRows.map((row) => {
                     const { request, dimension, amount, service } = row
                     return (
                       <Tr key={request.id}>
