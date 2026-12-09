@@ -165,18 +165,12 @@ type TenantAdminQuotasPageProps = {
   /** Open the Projects tab on this project (from Projects & teams). */
   initialProjectId?: string | null
   onInitialProjectConsumed?: () => void
-  /** Navigate to Projects & teams list. */
-  onNavigateToProjects?: () => void
-  /** Open a specific project in Projects & teams. */
-  onNavigateToProject?: (projectId: string) => void
 }
 
 export function TenantAdminQuotasPage({
   tenantSlug,
   initialProjectId = null,
   onInitialProjectConsumed,
-  onNavigateToProjects,
-  onNavigateToProject,
 }: TenantAdminQuotasPageProps) {
   const [activeTab, setActiveTab] = useState<QuotasTabId>(() =>
     initialProjectId ? 'projects' : 'limits',
@@ -654,13 +648,6 @@ export function TenantAdminQuotasPage({
       <TenantAdminWorkspacePageHeader
         title="Quotas"
         lede="Tenant limits, project distribution, and increase requests."
-        action={
-          onNavigateToProjects ? (
-            <Button variant="link" isInline onClick={onNavigateToProjects}>
-              View projects
-            </Button>
-          ) : undefined
-        }
       />
 
       {requestStatus ? (
@@ -945,17 +932,6 @@ export function TenantAdminQuotasPage({
                   </Dropdown>
                 </div>
               </ToolbarItem>
-              {onNavigateToProject && selectedProject ? (
-                <ToolbarItem>
-                  <Button
-                    variant="link"
-                    isInline
-                    onClick={() => onNavigateToProject(selectedProject.id)}
-                  >
-                    View project
-                  </Button>
-                </ToolbarItem>
-              ) : null}
               <ToolbarToggleGroup toggleIcon={<FilterIcon />} breakpoint="lg">
                 <ToolbarItem>
                   <FormSelect

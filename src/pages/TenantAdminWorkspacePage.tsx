@@ -503,11 +503,6 @@ export function TenantAdminWorkspacePage() {
             tenantSlug={tenant}
             initialProjectId={openQuotaProjectId}
             onInitialProjectConsumed={() => setOpenQuotaProjectId(null)}
-            onNavigateToProjects={() => handleNavChange('projects-teams')}
-            onNavigateToProject={(projectId) => {
-              setOpenProjectId(projectId)
-              handleNavChange('projects-teams')
-            }}
           />
         )
       case 'administration-notifications':

@@ -674,33 +674,7 @@ export function TenantProjectDetailsPage({
           description={description}
           actions={
             readOnly ? (
-              currentUserMembership || (onManageQuotas && !isRootProject) ? (
-                <Flex gap={{ default: 'gapSm' }} alignItems={{ default: 'alignItemsCenter' }}>
-                  {onManageQuotas && !isRootProject ? (
-                    <Button variant="secondary" onClick={() => onManageQuotas(project)}>
-                      Manage quotas
-                    </Button>
-                  ) : null}
-                  {currentUserMembership ? (
-                    <EntityDetailsActionsDropdown
-                      onEdit={() => onEdit(project)}
-                      editDisabled={editDisabled}
-                      editDisabledReason={editDisabledReason}
-                      onRemove={() => onDelete(project.id)}
-                      removeDisabled={deleteDisabled}
-                      removeDisabledReason={deleteDisabledReason}
-                      removeLabel="Delete"
-                    />
-                  ) : null}
-                </Flex>
-              ) : undefined
-            ) : (
-              <Flex gap={{ default: 'gapSm' }} alignItems={{ default: 'alignItemsCenter' }}>
-                {onManageQuotas && !isRootProject ? (
-                  <Button variant="secondary" onClick={() => onManageQuotas(project)}>
-                    Manage quotas
-                  </Button>
-                ) : null}
+              currentUserMembership ? (
                 <EntityDetailsActionsDropdown
                   onEdit={() => onEdit(project)}
                   editDisabled={editDisabled}
@@ -709,8 +683,38 @@ export function TenantProjectDetailsPage({
                   removeDisabled={deleteDisabled}
                   removeDisabledReason={deleteDisabledReason}
                   removeLabel="Delete"
+                  additionalItems={
+                    onManageQuotas && !isRootProject
+                      ? [
+                          {
+                            label: 'Manage quotas',
+                            onClick: () => onManageQuotas(project),
+                          },
+                        ]
+                      : []
+                  }
                 />
-              </Flex>
+              ) : undefined
+            ) : (
+              <EntityDetailsActionsDropdown
+                onEdit={() => onEdit(project)}
+                editDisabled={editDisabled}
+                editDisabledReason={editDisabledReason}
+                onRemove={() => onDelete(project.id)}
+                removeDisabled={deleteDisabled}
+                removeDisabledReason={deleteDisabledReason}
+                removeLabel="Delete"
+                additionalItems={
+                  onManageQuotas && !isRootProject
+                    ? [
+                        {
+                          label: 'Manage quotas',
+                          onClick: () => onManageQuotas(project),
+                        },
+                      ]
+                    : []
+                }
+              />
             )
           }
         >

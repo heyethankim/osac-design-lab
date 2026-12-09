@@ -585,28 +585,15 @@ export function TenantAdminProjectsTeamsPage({
               {lede ?? TENANT_PROJECTS_TEAMS_DEMO.lede}
             </Content>
           </FlexItem>
-          {canCreateRootProject || onNavigateToQuotas ? (
+          {canCreateRootProject ? (
             <FlexItem alignSelf={{ default: 'alignSelfFlexStart' }}>
-              <Flex gap={{ default: 'gapMd' }} alignItems={{ default: 'alignItemsCenter' }}>
-                {onNavigateToQuotas ? (
-                  <FlexItem>
-                    <Button variant="link" isInline onClick={() => onNavigateToQuotas()}>
-                      Manage quotas
-                    </Button>
-                  </FlexItem>
-                ) : null}
-                {canCreateRootProject ? (
-                  <FlexItem>
-                    <Button
-                      variant="primary"
-                      icon={<PlusIcon />}
-                      onClick={() => openCreateProject()}
-                    >
-                      {TENANT_PROJECTS_TEAMS_DEMO.createProjectLabel}
-                    </Button>
-                  </FlexItem>
-                ) : null}
-              </Flex>
+              <Button
+                variant="primary"
+                icon={<PlusIcon />}
+                onClick={() => openCreateProject()}
+              >
+                {TENANT_PROJECTS_TEAMS_DEMO.createProjectLabel}
+              </Button>
             </FlexItem>
           ) : null}
         </Flex>
@@ -799,7 +786,6 @@ export function TenantAdminProjectsTeamsPage({
                         <Button
                           variant="link"
                           isInline
-                          className="catalog-table-name-link"
                           onClick={() => onNavigateToQuotas(project.id)}
                         >
                           {getTenantProjectInstanceQuotaLabel(projectCatalog, project)}
