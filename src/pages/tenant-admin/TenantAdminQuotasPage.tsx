@@ -67,10 +67,12 @@ import {
   maxAssignableProjectLimit,
   requestStatusLabel,
   submitQuotaIncreaseRequest,
+  syncProjectQuotasWithTenantProjects,
   updateProjectQuotaLimit,
   type QuotaIncreaseRequest,
 } from '../../quotaNotifications/quotaFoundation'
 import { TENANT_PROJECTS_TEAMS_DEMO } from '../../tenantAdmin/projects'
+import { getTenantProjects } from '../../tenantAdmin/storage'
 import {
   dimensionStateToProgressVariant,
   getQuotaDimensionState,
@@ -158,17 +160,42 @@ function requestStatusColor(status: QuotaIncreaseRequest['status']): 'orange' | 
   return 'red'
 }
 
-export function TenantAdminQuotasPage() {
-  const [activeTab, setActiveTab] = useState<QuotasTabId>('limits')
-  const [projects, setProjects] = useState(() => listProjectQuotas())
+type TenantAdminQuotasPageProps = {
+  tenantSlug: string
+  /** Open the Projects tab on this project (from Projects & teams). */
+  initialProjectId?: string | null
+  onInitialProjectConsumed?: () => void
+  /** Navigate to Projects & teams list. */
+  onNavigateToProjects?: () => void
+  /** Open a specific project in Projects & teams. */
+  onNavigateToProject?: (projectId: string) => void
+}
+
+export function TenantAdminQuotasPage({
+  tenantSlug,
+  initialProjectId = null,
+  onInitialProjectConsumed,
+  onNavigateToProjects,
+  onNavigateToProject,
+}: TenantAdminQuotasPageProps) {
+  const [activeTab, setActiveTab] = useState<QuotasTabId>(() =>
+    initialProjectId ? 'projects' : 'limits',
+  )
+  const [projects, setProjects] = useState(() =>
+    syncProjectQuotasWithTenantProjects(getTenantProjects(tenantSlug)),
+  )
   const [tenantLimits, setTenantLimits] = useState(() => getTenantQuotaLimits())
   const [tenantUsed] = useState(() => getTenantQuotaUsed())
   const [requests, setRequests] = useState(() => listQuotaRequests())
   const [requestStatus, setRequestStatus] = useState<string | null>(null)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
-  const [selectedProjectId, setSelectedProjectId] = useState(
-    () => listProjectQuotas()[0]?.id ?? '',
-  )
+  const [selectedProjectId, setSelectedProjectId] = useState(() => {
+    const synced = syncProjectQuotasWithTenantProjects(getTenantProjects(tenantSlug))
+    if (initialProjectId && synced.some((project) => project.id === initialProjectId)) {
+      return initialProjectId
+    }
+    return synced[0]?.id ?? ''
+  })
   const [isProjectDropdownOpen, setIsProjectDropdownOpen] = useState(false)
   const [projectOverrides, setProjectOverrides] = useState<ProjectOverridesMap>(() => {
     const first = listProjectQuotas()[0]
@@ -199,16 +226,33 @@ export function TenantAdminQuotasPage() {
   const [modalValue, setModalValue] = useState(0)
 
   const refresh = () => {
-    setProjects(listProjectQuotas())
+    setProjects(syncProjectQuotasWithTenantProjects(getTenantProjects(tenantSlug)))
     setTenantLimits(getTenantQuotaLimits())
     setRequests(listQuotaRequests())
   }
 
   useEffect(() => {
+    refresh()
+  }, [tenantSlug])
+
+  useEffect(() => {
     const onChange = () => refresh()
     window.addEventListener('osac-quota-foundation-changed', onChange)
     return () => window.removeEventListener('osac-quota-foundation-changed', onChange)
-  }, [])
+  }, [tenantSlug])
+
+  useEffect(() => {
+    if (!initialProjectId) {
+      return
+    }
+    const synced = syncProjectQuotasWithTenantProjects(getTenantProjects(tenantSlug))
+    if (synced.some((project) => project.id === initialProjectId)) {
+      setSelectedProjectId(initialProjectId)
+      setActiveTab('projects')
+      setStatusMessage(null)
+    }
+    onInitialProjectConsumed?.()
+  }, [initialProjectId, onInitialProjectConsumed, tenantSlug])
 
   const selectedProject =
     projects.find((project) => project.id === selectedProjectId) ?? projects[0]
@@ -610,6 +654,13 @@ export function TenantAdminQuotasPage() {
       <TenantAdminWorkspacePageHeader
         title="Quotas"
         lede="Tenant limits, project distribution, and increase requests."
+        action={
+          onNavigateToProjects ? (
+            <Button variant="link" isInline onClick={onNavigateToProjects}>
+              View projects
+            </Button>
+          ) : undefined
+        }
       />
 
       {requestStatus ? (
@@ -894,6 +945,17 @@ export function TenantAdminQuotasPage() {
                   </Dropdown>
                 </div>
               </ToolbarItem>
+              {onNavigateToProject && selectedProject ? (
+                <ToolbarItem>
+                  <Button
+                    variant="link"
+                    isInline
+                    onClick={() => onNavigateToProject(selectedProject.id)}
+                  >
+                    View project
+                  </Button>
+                </ToolbarItem>
+              ) : null}
               <ToolbarToggleGroup toggleIcon={<FilterIcon />} breakpoint="lg">
                 <ToolbarItem>
                   <FormSelect

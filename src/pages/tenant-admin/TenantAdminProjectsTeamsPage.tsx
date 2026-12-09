@@ -72,6 +72,8 @@ type TenantAdminProjectsTeamsPageProps = {
   instances: readonly TenantInstance[]
   onProjectsChange: (projects: TenantProject[]) => void
   onNavigateToInstance: (instance: TenantInstance) => void
+  /** Opens Quotas (optionally Quotas → Projects for a project). */
+  onNavigateToQuotas?: (projectId?: string) => void
   /** Opens this project's detail page when navigating from another workspace view. */
   openProjectId?: string | null
   onOpenProjectConsumed?: () => void
@@ -88,6 +90,7 @@ export function TenantAdminProjectsTeamsPage({
   instances,
   onProjectsChange,
   onNavigateToInstance,
+  onNavigateToQuotas,
   openProjectId = null,
   onOpenProjectConsumed,
   readOnly = false,
@@ -201,6 +204,9 @@ export function TenantAdminProjectsTeamsPage({
 
       return getTenantProjectActions(project, {
         onViewDetails: openDetails,
+        onManageQuotas: onNavigateToQuotas
+          ? (entry) => onNavigateToQuotas(entry.id)
+          : undefined,
         onCreateNested: (parent) => openCreateProject(parent),
         showCreateNested: true,
         createNestedDisabled: !canManage,
@@ -218,6 +224,9 @@ export function TenantAdminProjectsTeamsPage({
 
     return getTenantProjectActions(project, {
       onViewDetails: openDetails,
+      onManageQuotas: onNavigateToQuotas
+        ? (entry) => onNavigateToQuotas(entry.id)
+        : undefined,
       onCreateNested: (parent) => openCreateProject(parent),
       onEdit: openEditProject,
       onDelete: openDeleteProject,
@@ -546,6 +555,9 @@ export function TenantAdminProjectsTeamsPage({
           onAddMember={handleAddMember}
           onRemoveMember={handleRemoveMember}
           onNavigateToInstance={onNavigateToInstance}
+          onManageQuotas={
+            onNavigateToQuotas ? (project) => onNavigateToQuotas(project.id) : undefined
+          }
           readOnly={readOnly}
           currentUserEmail={currentUserEmail}
           promptAddMembers={promptAddMembersProjectId === selectedProject.id}
@@ -573,15 +585,28 @@ export function TenantAdminProjectsTeamsPage({
               {lede ?? TENANT_PROJECTS_TEAMS_DEMO.lede}
             </Content>
           </FlexItem>
-          {canCreateRootProject ? (
+          {canCreateRootProject || onNavigateToQuotas ? (
             <FlexItem alignSelf={{ default: 'alignSelfFlexStart' }}>
-              <Button
-                variant="primary"
-                icon={<PlusIcon />}
-                onClick={() => openCreateProject()}
-              >
-                {TENANT_PROJECTS_TEAMS_DEMO.createProjectLabel}
-              </Button>
+              <Flex gap={{ default: 'gapMd' }} alignItems={{ default: 'alignItemsCenter' }}>
+                {onNavigateToQuotas ? (
+                  <FlexItem>
+                    <Button variant="link" isInline onClick={() => onNavigateToQuotas()}>
+                      Manage quotas
+                    </Button>
+                  </FlexItem>
+                ) : null}
+                {canCreateRootProject ? (
+                  <FlexItem>
+                    <Button
+                      variant="primary"
+                      icon={<PlusIcon />}
+                      onClick={() => openCreateProject()}
+                    >
+                      {TENANT_PROJECTS_TEAMS_DEMO.createProjectLabel}
+                    </Button>
+                  </FlexItem>
+                ) : null}
+              </Flex>
             </FlexItem>
           ) : null}
         </Flex>
@@ -770,7 +795,18 @@ export function TenantAdminProjectsTeamsPage({
                     </Td>
                     <Td dataLabel="IP pool">{getTenantProjectPoolLabel(project)}</Td>
                     <Td dataLabel="Instance quota">
-                      {getTenantProjectInstanceQuotaLabel(projectCatalog, project)}
+                      {onNavigateToQuotas && !isRootProject ? (
+                        <Button
+                          variant="link"
+                          isInline
+                          className="catalog-table-name-link"
+                          onClick={() => onNavigateToQuotas(project.id)}
+                        >
+                          {getTenantProjectInstanceQuotaLabel(projectCatalog, project)}
+                        </Button>
+                      ) : (
+                        getTenantProjectInstanceQuotaLabel(projectCatalog, project)
+                      )}
                     </Td>
                     {showActionsColumn ? (
                       <Td isActionCell className="tenant-admin-projects-teams__table-action">

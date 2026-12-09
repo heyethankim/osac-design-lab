@@ -227,6 +227,7 @@ export function TenantAdminWorkspacePage() {
   const [openCatalogItemKey, setOpenCatalogItemKey] = useState<string | null>(null)
   const [openInstanceId, setOpenInstanceId] = useState<string | null>(null)
   const [openProjectId, setOpenProjectId] = useState<string | null>(null)
+  const [openQuotaProjectId, setOpenQuotaProjectId] = useState<string | null>(null)
   const [navContentKey, setNavContentKey] = useState(0)
   const provisioningTimersRef = useRef<Map<string, number>>(new Map())
 
@@ -467,6 +468,10 @@ export function TenantAdminWorkspacePage() {
             onProjectsChange={setProjects}
             openProjectId={openProjectId}
             onOpenProjectConsumed={() => setOpenProjectId(null)}
+            onNavigateToQuotas={(projectId) => {
+              setOpenQuotaProjectId(projectId ?? null)
+              handleNavChange('administration-quotas')
+            }}
             onNavigateToInstance={(instance) => {
               const project = projects.find((entry) => entry.name === instance.projectName)
               if (project) {
@@ -493,7 +498,18 @@ export function TenantAdminWorkspacePage() {
       case 'administration-service-accounts':
         return <TenantAdminServiceAccountsPage tenantSlug={tenant} />
       case 'administration-quotas':
-        return <TenantAdminQuotasPage />
+        return (
+          <TenantAdminQuotasPage
+            tenantSlug={tenant}
+            initialProjectId={openQuotaProjectId}
+            onInitialProjectConsumed={() => setOpenQuotaProjectId(null)}
+            onNavigateToProjects={() => handleNavChange('projects-teams')}
+            onNavigateToProject={(projectId) => {
+              setOpenProjectId(projectId)
+              handleNavChange('projects-teams')
+            }}
+          />
+        )
       case 'administration-notifications':
         return (
           <TenantAdminNotificationsPage

@@ -7,6 +7,9 @@
 import {
   DEMO_NESTED_PROJECT_NAME,
   DEMO_TENANT_PROJECT_NAME,
+  getTenantProjectById,
+  isTenantRootProject,
+  type TenantProject,
 } from '../tenantAdmin/projects'
 import { storageClearKey, storageGet, storageSet } from './demoStorage'
 import {
@@ -16,6 +19,7 @@ import {
   QUOTA_PROFILES,
   TENANT_VIEW_LIMITS,
   TENANT_VIEW_USED,
+  createEmptyQuotaLimits,
   getQuotaDimension,
   remainingQuota,
   type FlavorOption,
@@ -269,6 +273,74 @@ export function saveQuotaProfileLimits(
 
 export function listProjectQuotas(): ProjectQuotaRow[] {
   return readJson(PROJECTS_KEY, DEMO_PROJECTS)
+}
+
+function quotaParentIdForTenantProject(
+  project: TenantProject,
+  tenantProjects: readonly TenantProject[],
+): string | undefined {
+  if (!project.parentProjectId) {
+    return undefined
+  }
+  const parent = getTenantProjectById(tenantProjects, project.parentProjectId)
+  if (!parent || isTenantRootProject(parent)) {
+    return undefined
+  }
+  return parent.id
+}
+
+function projectQuotaRowsEqual(
+  left: readonly ProjectQuotaRow[],
+  right: readonly ProjectQuotaRow[],
+): boolean {
+  if (left.length !== right.length) {
+    return false
+  }
+  return left.every((row, index) => {
+    const other = right[index]
+    return (
+      row.id === other.id &&
+      row.name === other.name &&
+      (row.parentId ?? undefined) === (other.parentId ?? undefined) &&
+      QUOTA_DIMENSION_IDS.every(
+        (dimensionId) =>
+          row.limits[dimensionId] === other.limits[dimensionId] &&
+          row.used[dimensionId] === other.used[dimensionId],
+      )
+    )
+  })
+}
+
+/**
+ * Keep quota project rows aligned with Tenant Admin Projects & teams
+ * (Root container excluded; nesting preserved under real parents).
+ */
+export function syncProjectQuotasWithTenantProjects(
+  tenantProjects: readonly TenantProject[],
+): ProjectQuotaRow[] {
+  const existing = listProjectQuotas()
+  const existingById = new Map(existing.map((row) => [row.id, row]))
+  const demoById = new Map(DEMO_PROJECTS.map((row) => [row.id, row]))
+
+  const next = tenantProjects
+    .filter((project) => !isTenantRootProject(project))
+    .map((project) => {
+      const prior = existingById.get(project.id) ?? demoById.get(project.id)
+      const parentId = quotaParentIdForTenantProject(project, tenantProjects)
+      return {
+        id: project.id,
+        name: project.name,
+        ...(parentId ? { parentId } : {}),
+        limits: prior ? { ...prior.limits } : createEmptyQuotaLimits(),
+        used: prior ? { ...prior.used } : createEmptyQuotaLimits(),
+      } satisfies ProjectQuotaRow
+    })
+
+  if (!projectQuotaRowsEqual(existing, next)) {
+    writeJson(PROJECTS_KEY, next)
+    emitChanged()
+  }
+  return next
 }
 
 export type ProjectQuotaTreeRow = {

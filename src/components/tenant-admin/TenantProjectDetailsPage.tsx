@@ -73,6 +73,8 @@ type TenantProjectDetailsPageProps = {
   onAddMember: (projectId: string, member: TenantProjectMember) => void
   onRemoveMember: (projectId: string, memberId: string) => void
   onNavigateToInstance: (instance: TenantInstance) => void
+  /** Opens Quotas → Projects for this project. */
+  onManageQuotas?: (project: TenantProject) => void
   readOnly?: boolean
   currentUserEmail?: string
   promptAddMembers?: boolean
@@ -214,6 +216,7 @@ export function TenantProjectDetailsPage({
   onAddMember,
   onRemoveMember,
   onNavigateToInstance,
+  onManageQuotas,
   readOnly = false,
   currentUserEmail,
   promptAddMembers = false,
@@ -468,7 +471,17 @@ export function TenantProjectDetailsPage({
                   <DescriptionListGroup>
                     <DescriptionListTerm>Instance quota</DescriptionListTerm>
                     <DescriptionListDescription>
-                      {getTenantProjectInstanceQuotaLabel(projects, project)}
+                      {onManageQuotas && !isRootProject ? (
+                        <Button
+                          variant="link"
+                          isInline
+                          onClick={() => onManageQuotas(project)}
+                        >
+                          {getTenantProjectInstanceQuotaLabel(projects, project)}
+                        </Button>
+                      ) : (
+                        getTenantProjectInstanceQuotaLabel(projects, project)
+                      )}
                     </DescriptionListDescription>
                   </DescriptionListGroup>
                   <DescriptionListGroup>
@@ -661,7 +674,33 @@ export function TenantProjectDetailsPage({
           description={description}
           actions={
             readOnly ? (
-              currentUserMembership ? (
+              currentUserMembership || (onManageQuotas && !isRootProject) ? (
+                <Flex gap={{ default: 'gapSm' }} alignItems={{ default: 'alignItemsCenter' }}>
+                  {onManageQuotas && !isRootProject ? (
+                    <Button variant="secondary" onClick={() => onManageQuotas(project)}>
+                      Manage quotas
+                    </Button>
+                  ) : null}
+                  {currentUserMembership ? (
+                    <EntityDetailsActionsDropdown
+                      onEdit={() => onEdit(project)}
+                      editDisabled={editDisabled}
+                      editDisabledReason={editDisabledReason}
+                      onRemove={() => onDelete(project.id)}
+                      removeDisabled={deleteDisabled}
+                      removeDisabledReason={deleteDisabledReason}
+                      removeLabel="Delete"
+                    />
+                  ) : null}
+                </Flex>
+              ) : undefined
+            ) : (
+              <Flex gap={{ default: 'gapSm' }} alignItems={{ default: 'alignItemsCenter' }}>
+                {onManageQuotas && !isRootProject ? (
+                  <Button variant="secondary" onClick={() => onManageQuotas(project)}>
+                    Manage quotas
+                  </Button>
+                ) : null}
                 <EntityDetailsActionsDropdown
                   onEdit={() => onEdit(project)}
                   editDisabled={editDisabled}
@@ -671,17 +710,7 @@ export function TenantProjectDetailsPage({
                   removeDisabledReason={deleteDisabledReason}
                   removeLabel="Delete"
                 />
-              ) : undefined
-            ) : (
-              <EntityDetailsActionsDropdown
-                onEdit={() => onEdit(project)}
-                editDisabled={editDisabled}
-                editDisabledReason={editDisabledReason}
-                onRemove={() => onDelete(project.id)}
-                removeDisabled={deleteDisabled}
-                removeDisabledReason={deleteDisabledReason}
-                removeLabel="Delete"
-              />
+              </Flex>
             )
           }
         >

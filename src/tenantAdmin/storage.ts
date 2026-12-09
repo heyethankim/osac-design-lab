@@ -36,6 +36,7 @@ import {
   migrateTenantProjectMemberRole,
   normalizeTenantProjectHierarchy,
 } from './projects'
+import { syncProjectQuotasWithTenantProjects } from '../quotaNotifications/quotaFoundation'
 
 export {
   DEMO_FRAUD_DETECTION_PROJECT_DESCRIPTION,
@@ -852,6 +853,8 @@ export function setTenantProjects(slug: string, projects: TenantProject[]): void
   } catch {
     /* demo storage unavailable */
   }
+  // Keep Quotas Projects tab in sync with Projects & teams (names, nesting, CRUD).
+  syncProjectQuotasWithTenantProjects(projects)
 }
 
 export function addTenantProject(slug: string, project: TenantProject): void {

@@ -894,6 +894,7 @@ export function getTenantProjectActions(
   project: TenantProject,
   handlers: {
     onViewDetails: (project: TenantProject) => void
+    onManageQuotas?: (project: TenantProject) => void
     onEdit?: (project: TenantProject) => void
     onCreateNested?: (project: TenantProject) => void
     onDelete?: (projectId: string) => void
@@ -920,6 +921,16 @@ export function getTenantProjectActions(
         handlers.onViewDetails(project)
       },
     },
+    ...(handlers.onManageQuotas && !isRootProject
+      ? [
+          {
+            title: 'Manage quotas',
+            onClick: () => {
+              handlers.onManageQuotas?.(project)
+            },
+          },
+        ]
+      : []),
     ...(showCreateNested
       ? [
           {
