@@ -200,6 +200,55 @@ export type SubscriptionScope =
 
 export type SubscriptionOwner = 'provider-admin' | 'tenant-admin' | 'tenant-user'
 
+export type SubscriptionScopeChoice = {
+  id: SubscriptionScope
+  label: string
+  description: string
+}
+
+/** Scope choices by persona. Provider Admin v1 is platform-wide only (no per-creator scope). */
+export function subscriptionScopeChoicesFor(
+  owner: SubscriptionOwner,
+): readonly SubscriptionScopeChoice[] {
+  if (owner === 'provider-admin') {
+    return [
+      {
+        id: 'platform',
+        label: 'Entire platform',
+        description: 'Platform and tenant lifecycle events delivered to this rule’s destination.',
+      },
+    ]
+  }
+
+  if (owner === 'tenant-admin') {
+    return [
+      {
+        id: 'tenant',
+        label: 'Entire tenant',
+        description: 'All projects and resources in this tenant.',
+      },
+      {
+        id: 'project',
+        label: 'Specific projects',
+        description: 'Limit alerts to one or more projects.',
+      },
+    ]
+  }
+
+  return [
+    {
+      id: 'resources_i_created',
+      label: 'Resources I created',
+      description: 'Only workloads you launched.',
+    },
+    {
+      id: 'all_team_resources',
+      label: 'All team resources',
+      description: 'Anything in projects you can access.',
+    },
+  ]
+}
+
 export function eventTopicGroupsFor(owner: SubscriptionOwner): readonly EventTopicGroup[] {
   return owner === 'provider-admin' ? PLATFORM_EVENT_TOPIC_GROUPS : EVENT_TOPIC_GROUPS
 }

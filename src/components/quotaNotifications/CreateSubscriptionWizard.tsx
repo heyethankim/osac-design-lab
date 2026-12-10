@@ -44,6 +44,7 @@ import {
   sampleWebhookPayload,
   scopeLabel,
   sendTestNotification,
+  subscriptionScopeChoicesFor,
   type CreateSubscriptionInput,
   type EventTriggerId,
   type NotificationChannel,
@@ -55,12 +56,25 @@ import { NETWORK_INVENTORY_CREATE_REVIEW_STEP } from '../../networking/networkIn
 
 const PROJECT_OPTIONS = listNotificationProjectOptions()
 
-const CREATE_NOTIFICATION_STEPS = [
+const CREATE_NOTIFICATION_STEPS_WITH_SCOPE = [
   { id: 'general', label: 'General' },
   { id: 'events', label: 'Events' },
   { id: 'scope', label: 'Scope' },
   NETWORK_INVENTORY_CREATE_REVIEW_STEP,
 ] as const
+
+/** Provider Admin v1 has a single platform scope — skip the chooser step. */
+const CREATE_NOTIFICATION_STEPS_PROVIDER = [
+  { id: 'general', label: 'General' },
+  { id: 'events', label: 'Events' },
+  NETWORK_INVENTORY_CREATE_REVIEW_STEP,
+] as const
+
+function createNotificationStepsFor(owner: SubscriptionOwner) {
+  return owner === 'provider-admin'
+    ? CREATE_NOTIFICATION_STEPS_PROVIDER
+    : CREATE_NOTIFICATION_STEPS_WITH_SCOPE
+}
 
 type ChannelOption = {
   id: NotificationChannel
@@ -97,49 +111,27 @@ type ScopeOption = {
   icon: ReactNode
 }
 
+function scopeIconFor(scope: SubscriptionScope): ReactNode {
+  switch (scope) {
+    case 'platform':
+    case 'tenant':
+      return <RhStandardOfficeIcon />
+    case 'project':
+      return <FolderIcon />
+    case 'resources_i_created':
+      return <OutlinedUserIcon />
+    case 'all_team_resources':
+      return <UsersIcon />
+  }
+}
+
 function scopeOptionsFor(owner: SubscriptionOwner): ScopeOption[] {
-  if (owner === 'provider-admin') {
-    return [
-      {
-        id: 'platform',
-        title: 'Entire platform',
-        description: 'All tenants and platform-level events.',
-        icon: <RhStandardOfficeIcon />,
-      },
-    ]
-  }
-
-  if (owner === 'tenant-admin') {
-    return [
-      {
-        id: 'tenant',
-        title: 'Entire tenant',
-        description: 'All projects and resources in this tenant.',
-        icon: <RhStandardOfficeIcon />,
-      },
-      {
-        id: 'project',
-        title: 'Specific projects',
-        description: 'Limit alerts to one or more projects.',
-        icon: <FolderIcon />,
-      },
-    ]
-  }
-
-  return [
-    {
-      id: 'resources_i_created',
-      title: 'Resources I created',
-      description: 'Only workloads you launched.',
-      icon: <OutlinedUserIcon />,
-    },
-    {
-      id: 'all_team_resources',
-      title: 'All team resources',
-      description: 'Anything in projects you can access.',
-      icon: <UsersIcon />,
-    },
-  ]
+  return subscriptionScopeChoicesFor(owner).map((choice) => ({
+    id: choice.id,
+    title: choice.label,
+    description: choice.description,
+    icon: scopeIconFor(choice.id),
+  }))
 }
 
 type CreateSubscriptionWizardProps = {
@@ -306,6 +298,7 @@ export function CreateSubscriptionWizard({
   const [testMessage, setTestMessage] = useState<string | null>(null)
 
   const scopeOptions = useMemo(() => scopeOptionsFor(owner), [owner])
+  const wizardSteps = useMemo(() => createNotificationStepsFor(owner), [owner])
 
   const showHighFrequencyNote = useMemo(
     () =>
@@ -366,14 +359,15 @@ export function CreateSubscriptionWizard({
   }
 
   const handleFinish = () => {
+    const resolvedScope = owner === 'provider-admin' ? 'platform' : scope
     const input: CreateSubscriptionInput = {
       name: name.trim(),
       channel,
       target,
       secret: channel === 'email' ? undefined : secret,
       events,
-      scope,
-      projectNames: scope === 'project' ? projectNames : undefined,
+      scope: resolvedScope,
+      projectNames: resolvedScope === 'project' ? projectNames : undefined,
       owner,
     }
     if (isEdit && initial && onSaveEdit) {
@@ -734,7 +728,7 @@ export function CreateSubscriptionWizard({
         parentLabel={parentLabel}
         title={isEdit ? 'Edit notification rule' : 'Create notification rule'}
         titleId="create-notification-wizard-title"
-        steps={CREATE_NOTIFICATION_STEPS}
+        steps={wizardSteps}
         renderStepContent={renderStepContent}
         getStepFooter={getStepFooter}
         onClose={handleClose}

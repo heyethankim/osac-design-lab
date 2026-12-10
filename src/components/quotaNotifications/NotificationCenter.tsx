@@ -408,7 +408,7 @@ export function NotificationCenter({
                     </Dropdown>
                   ) : null}
                 </NotificationDrawerHeader>
-                {onNavigate ? (
+                {onNavigate && persona !== 'tenant-user' ? (
                   <div className="osac-notification-center__subheader">
                     <Button
                       variant="link"

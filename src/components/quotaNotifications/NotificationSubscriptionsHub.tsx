@@ -56,6 +56,8 @@ type NotificationSubscriptionsHubProps = {
   onOpenDetails: (subscription: NotificationSubscription, options?: { edit?: boolean }) => void
   /** Bump to refresh the table after create from the page wizard. */
   refreshKey?: number
+  /** Hide create/edit/delete/toggle controls (Tenant User v1 permissions). */
+  readOnly?: boolean
 }
 
 function channelLabelColor(channel: NotificationSubscription['channel']) {
@@ -101,6 +103,7 @@ export function NotificationSubscriptionsHub({
   owner,
   onOpenDetails,
   refreshKey = 0,
+  readOnly = false,
 }: NotificationSubscriptionsHubProps) {
   const [subscriptions, setSubscriptions] = useState(() => listSubscriptions(owner))
   const [searchValue, setSearchValue] = useState('')
@@ -145,21 +148,28 @@ export function NotificationSubscriptionsHub({
     setAdministrationViewMode(mode)
   }
 
-  const getRowActions = (sub: NotificationSubscription): IAction[] => [
-    {
-      title: 'View details',
-      onClick: () => onOpenDetails(sub),
-    },
-    {
-      title: 'Edit',
-      onClick: () => onOpenDetails(sub, { edit: true }),
-    },
-    {
-      title: 'Delete',
-      isDanger: true,
-      onClick: () => handleDelete(sub.id),
-    },
-  ]
+  const getRowActions = (sub: NotificationSubscription): IAction[] => {
+    const actions: IAction[] = [
+      {
+        title: 'View details',
+        onClick: () => onOpenDetails(sub),
+      },
+    ]
+    if (!readOnly) {
+      actions.push(
+        {
+          title: 'Edit',
+          onClick: () => onOpenDetails(sub, { edit: true }),
+        },
+        {
+          title: 'Delete',
+          isDanger: true,
+          onClick: () => handleDelete(sub.id),
+        },
+      )
+    }
+    return actions
+  }
 
   if (subscriptions.length === 0) {
     return (
@@ -168,7 +178,9 @@ export function NotificationSubscriptionsHub({
           No notification rules yet
         </Title>
         <EmptyStateBody>
-          Create a rule to route events to email, webhook, or Slack.
+          {readOnly
+            ? 'Rules that apply to you will appear here. Ask a tenant administrator if you need alerts configured.'
+            : 'Create a rule to route events to email, webhook, or Slack.'}
         </EmptyStateBody>
       </EmptyState>
     )
@@ -287,11 +299,17 @@ export function NotificationSubscriptionsHub({
                     valueClassName="tenant-admin-administration__spec-value"
                   />
                   <div className="notification-subscriptions-hub__card-status">
-                    <RuleStatusSwitch
-                      id={`sub-enabled-card-${sub.id}`}
-                      enabled={sub.enabled}
-                      onToggle={(enabled) => handleToggle(sub.id, enabled)}
-                    />
+                    {readOnly ? (
+                      <Label color={sub.enabled ? 'green' : 'grey'} isCompact>
+                        {sub.enabled ? 'Active' : 'Inactive'}
+                      </Label>
+                    ) : (
+                      <RuleStatusSwitch
+                        id={`sub-enabled-card-${sub.id}`}
+                        enabled={sub.enabled}
+                        onToggle={(enabled) => handleToggle(sub.id, enabled)}
+                      />
+                    )}
                   </div>
                 </CardBody>
               </Card>
@@ -342,11 +360,17 @@ export function NotificationSubscriptionsHub({
                   <Td dataLabel="Events">{eventCountLabel(sub.events.length)}</Td>
                   <Td dataLabel="Scope">{scopeLabel(sub.scope, sub.projectNames)}</Td>
                   <Td dataLabel="Status">
-                    <RuleStatusSwitch
-                      id={`sub-enabled-${sub.id}`}
-                      enabled={sub.enabled}
-                      onToggle={(enabled) => handleToggle(sub.id, enabled)}
-                    />
+                    {readOnly ? (
+                      <Label color={sub.enabled ? 'green' : 'grey'} isCompact>
+                        {sub.enabled ? 'Active' : 'Inactive'}
+                      </Label>
+                    ) : (
+                      <RuleStatusSwitch
+                        id={`sub-enabled-${sub.id}`}
+                        enabled={sub.enabled}
+                        onToggle={(enabled) => handleToggle(sub.id, enabled)}
+                      />
+                    )}
                   </Td>
                   <Td isActionCell>
                     <ActionsColumn items={getRowActions(sub)} />

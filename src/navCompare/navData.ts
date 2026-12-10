@@ -722,7 +722,7 @@ export const tenantUserNavDesign2: PersonaNavConfig = {
           id: 'notifications',
           label: 'Notifications',
           description:
-            'Personal email, webhook, and Slack notification rules for resources you care about.',
+            'View personal notification rules that apply to you. Creating and editing rules is managed by tenant administrators in v1.',
         },
         {
           id: 'secrets',

@@ -19,6 +19,7 @@ import {
   Title,
   Tooltip,
 } from '@patternfly/react-core'
+
 import { EnvelopeIcon } from '@patternfly/react-icons/dist/esm/icons/envelope-icon'
 import { SlackIcon } from '@patternfly/react-icons/dist/esm/icons/slack-icon'
 import { EntityDetailsActionsDropdown } from '../shared/EntityDetailsActionsDropdown'
@@ -32,6 +33,7 @@ import {
   groupSelectedEvents,
   listNotificationProjectOptions,
   scopeLabel,
+  subscriptionScopeChoicesFor,
   updateSubscription,
   type EventTriggerId,
   type NotificationChannel,
@@ -54,6 +56,8 @@ type NotificationSubscriptionDetailsPageProps = {
   onDeleted: () => void
   /** Open already in edit mode (e.g. Edit from the hub kebab). */
   startInEditMode?: boolean
+  /** Hide edit/delete controls (Tenant User v1 permissions). */
+  readOnly?: boolean
   tenantSlug?: string
   /** Navigate to a project detail on the Projects page. */
   onNavigateToProject?: (project: TenantProject) => void
@@ -75,10 +79,11 @@ export function NotificationSubscriptionDetailsPage({
   onChanged,
   onDeleted,
   startInEditMode = false,
+  readOnly = false,
   tenantSlug = NOTIFICATIONS_DEMO_TENANT_SLUG,
   onNavigateToProject,
 }: NotificationSubscriptionDetailsPageProps) {
-  const [isEditing, setIsEditing] = useState(startInEditMode)
+  const [isEditing, setIsEditing] = useState(readOnly ? false : startInEditMode)
   const [name, setName] = useState(subscription.name)
   const [channel, setChannel] = useState<NotificationChannel>(subscription.channel)
   const [target, setTarget] = useState(subscription.target)
@@ -98,8 +103,8 @@ export function NotificationSubscriptionDetailsPage({
     setEvents([...subscription.events])
     setScope(subscription.scope)
     setProjectNames([...(subscription.projectNames ?? [])])
-    setIsEditing(startInEditMode)
-  }, [subscription, startInEditMode])
+    setIsEditing(readOnly ? false : startInEditMode)
+  }, [subscription, startInEditMode, readOnly])
 
   const groupedEvents = useMemo(
     () => groupSelectedEvents(subscription.events),
@@ -170,18 +175,25 @@ export function NotificationSubscriptionDetailsPage({
     setIsEditing(false)
   }
 
+  const scopeChoices = useMemo(
+    () => subscriptionScopeChoicesFor(subscription.owner),
+    [subscription.owner],
+  )
+  const isProviderAdminScopeFixed = subscription.owner === 'provider-admin'
+
   const handleSave = () => {
     if (!canSave) {
       return
     }
+    const resolvedScope = isProviderAdminScopeFixed ? 'platform' : scope
     const updated = updateSubscription(subscription.id, {
       name: name.trim(),
       channel,
       target: target.trim(),
       secret: secret.trim() || undefined,
       events,
-      scope,
-      projectNames: scope === 'project' ? projectNames : undefined,
+      scope: resolvedScope,
+      projectNames: resolvedScope === 'project' ? projectNames : undefined,
     })
     if (updated) {
       onChanged(updated)
@@ -218,7 +230,7 @@ export function NotificationSubscriptionDetailsPage({
       }
       icon={renderInventoryCardIcon(NOTIFICATION_CARD_ICON)}
       actions={
-        isEditing ? (
+        readOnly ? undefined : isEditing ? (
           <div className="notification-subscription-details__edit-actions">
             <Button variant="primary" onClick={handleSave} isDisabled={!canSave}>
               Save
@@ -309,32 +321,29 @@ export function NotificationSubscriptionDetailsPage({
                 </FormGroup>
               ) : null}
               <FormGroup label="Scope" fieldId="notification-detail-scope">
-                <div
-                  className="notification-subscription-details__channel-row"
-                  role="radiogroup"
-                  aria-label="Scope"
-                >
-                  {(subscription.owner === 'tenant-admin'
-                    ? ([
-                        { id: 'tenant', label: 'Entire tenant' },
-                        { id: 'project', label: 'Specific projects' },
-                      ] as const)
-                    : ([
-                        { id: 'resources_i_created', label: 'Resources I created' },
-                        { id: 'all_team_resources', label: 'All team resources' },
-                      ] as const)
-                  ).map((option) => (
-                    <Button
-                      key={option.id}
-                      variant={scope === option.id ? 'secondary' : 'tertiary'}
-                      onClick={() => setScope(option.id)}
-                    >
-                      {option.label}
-                    </Button>
-                  ))}
-                </div>
+                {isProviderAdminScopeFixed || scopeChoices.length === 1 ? (
+                  <Content component="p" id="notification-detail-scope">
+                    {scopeChoices[0]?.label ?? scopeLabel(scope)}
+                  </Content>
+                ) : (
+                  <div
+                    className="notification-subscription-details__channel-row"
+                    role="radiogroup"
+                    aria-label="Scope"
+                  >
+                    {scopeChoices.map((option) => (
+                      <Button
+                        key={option.id}
+                        variant={scope === option.id ? 'secondary' : 'tertiary'}
+                        onClick={() => setScope(option.id)}
+                      >
+                        {option.label}
+                      </Button>
+                    ))}
+                  </div>
+                )}
               </FormGroup>
-              {scope === 'project' ? (
+              {!isProviderAdminScopeFixed && scope === 'project' ? (
                 <FormGroup label="Projects" isRequired fieldId="notification-detail-projects">
                   <Select
                     id="notification-detail-projects"
