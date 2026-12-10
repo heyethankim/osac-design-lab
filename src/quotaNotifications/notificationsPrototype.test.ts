@@ -14,25 +14,25 @@ describe('notification subscriptions (prototype)', () => {
     resetNotificationSubscriptionsStore()
   })
 
-  it('lists, creates, pauses, and unsubscribes', () => {
+  it('lists, creates, pauses, and unsubscribes tenant-admin rules', () => {
     const created = createSubscription({
       name: 'my-vm-alerts',
       channel: 'email',
       target: 'user@example.com',
       events: ['vm.provisioned', 'vm.failed'],
-      scope: 'resources_i_created',
-      owner: 'tenant-user',
+      scope: 'tenant',
+      owner: 'tenant-admin',
     })
 
-    expect(listSubscriptions('tenant-user').some((item) => item.id === created.id)).toBe(true)
+    expect(listSubscriptions('tenant-admin').some((item) => item.id === created.id)).toBe(true)
 
     updateSubscription(created.id, { enabled: false })
-    expect(listSubscriptions('tenant-user').find((item) => item.id === created.id)?.enabled).toBe(
+    expect(listSubscriptions('tenant-admin').find((item) => item.id === created.id)?.enabled).toBe(
       false,
     )
 
     expect(unsubscribe(created.id)).toBe(true)
-    expect(listSubscriptions('tenant-user').some((item) => item.id === created.id)).toBe(false)
+    expect(listSubscriptions('tenant-admin').some((item) => item.id === created.id)).toBe(false)
   })
 
   it('sends a test notification to email and webhook destinations', () => {

@@ -4,6 +4,7 @@ import { NotificationSubscriptionDetailsPage } from '../../components/quotaNotif
 import { NotificationSubscriptionsHub } from '../../components/quotaNotifications/NotificationSubscriptionsHub'
 import type { NotificationSubscription } from '../../quotaNotifications/notificationsPrototype'
 
+/** Same tenant rules as Tenant Admin; view-only for v1 permissions. */
 export function TenantUserNotificationsPage() {
   const [selected, setSelected] = useState<NotificationSubscription | null>(null)
 
@@ -24,10 +25,10 @@ export function TenantUserNotificationsPage() {
     <div className="provider-admin-workspace-page tenant-user-notifications">
       <TenantAdminWorkspacePageHeader
         title="Notifications"
-        lede="View personal notification rules that apply to you. Creating and editing rules is managed by your tenant administrators in v1."
+        lede="View notification rules for your tenant. Only tenant administrators can create, edit, or delete rules."
       />
       <NotificationSubscriptionsHub
-        owner="tenant-user"
+        owner="tenant-admin"
         readOnly
         onOpenDetails={(subscription) => setSelected(subscription)}
       />

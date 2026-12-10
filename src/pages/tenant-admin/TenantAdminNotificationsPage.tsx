@@ -100,7 +100,7 @@ export function TenantAdminNotificationsPage({
     <div className="provider-admin-workspace-page tenant-admin-notifications">
       <TenantAdminWorkspacePageHeader
         title="Notifications"
-        lede="Route team events to email, webhook, or Slack."
+        lede="Create and manage tenant notification rules. Tenant users can view these rules but cannot change them."
         action={
           <Button
             variant="primary"

@@ -179,7 +179,7 @@ export function NotificationSubscriptionsHub({
         </Title>
         <EmptyStateBody>
           {readOnly
-            ? 'Rules that apply to you will appear here. Ask a tenant administrator if you need alerts configured.'
+            ? 'Tenant notification rules will appear here once a tenant administrator creates them.'
             : 'Create a rule to route events to email, webhook, or Slack.'}
         </EmptyStateBody>
       </EmptyState>

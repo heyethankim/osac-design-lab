@@ -722,7 +722,7 @@ export const tenantUserNavDesign2: PersonaNavConfig = {
           id: 'notifications',
           label: 'Notifications',
           description:
-            'View personal notification rules that apply to you. Creating and editing rules is managed by tenant administrators in v1.',
+            'View tenant notification rules. Only tenant administrators can create, edit, or delete rules.',
         },
         {
           id: 'secrets',

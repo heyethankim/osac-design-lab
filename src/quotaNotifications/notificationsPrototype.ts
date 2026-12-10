@@ -291,7 +291,7 @@ export type DeliveryAttempt = {
   at: string
 }
 
-const SUBS_KEY = 'osac.notifications.subscriptions.v8'
+const SUBS_KEY = 'osac.notifications.subscriptions.v9'
 
 /** Demo tenant used by the Notifications hub/wizard project picker. */
 export const NOTIFICATIONS_DEMO_TENANT_SLUG = 'northsummit'
@@ -379,9 +379,9 @@ const DEMO_SUBSCRIPTIONS: NotificationSubscription[] = [
     channel: 'email',
     target: 'cmorgan@northsummitbank.com',
     events: ['vm.provisioned', 'vm.failed'],
-    scope: 'resources_i_created',
+    scope: 'tenant',
     enabled: true,
-    owner: 'tenant-user',
+    owner: 'tenant-admin',
     createdAt: '2026-11-22T11:00:00Z',
   },
 ]
@@ -649,7 +649,7 @@ export function sendTestNotification(input: {
   }
 }
 
-/** One-off subscription from launch-wizard opt-in. */
+/** One-off subscription helper (Tenant Admin managed rules only in v1). */
 export function createLaunchOptInSubscription(options: {
   email: string
   resourceName: string
@@ -668,8 +668,8 @@ export function createLaunchOptInSubscription(options: {
     channel: 'email',
     target: options.email,
     events: isCluster ? ['cluster.ready', 'cluster.failed'] : ['vm.provisioned', 'vm.failed'],
-    scope: 'resources_i_created',
-    owner: 'tenant-user',
+    scope: 'tenant',
+    owner: 'tenant-admin',
   })
 }
 

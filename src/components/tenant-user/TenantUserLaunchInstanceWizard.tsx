@@ -30,7 +30,6 @@ import {
   Modal,
   ModalVariant,
   Button,
-  Checkbox,
   Spinner,
   TextArea,
   TextInput,
@@ -135,7 +134,6 @@ import {
 } from '../../billing/m360RateLines'
 import { LaunchCostPanel } from '../billing/LaunchCostPanel'
 import { CatalogDiskImageValue } from '../catalog/CatalogDiskImageValue'
-import { createLaunchOptInSubscription } from '../../quotaNotifications/notificationsPrototype'
 import {
   checkQuotaDeltaFits,
   explainQuotaFailures,
@@ -750,16 +748,6 @@ export function TenantUserLaunchInstanceWizard({
     }
 
     provisioningStartedRef.current = true
-
-    if (form.notifyOnReadyOrFailed) {
-      const resourceKind =
-        catalogItem.serviceId === 'cluster' ? 'cluster' : 'virtual-machine'
-      createLaunchOptInSubscription({
-        email: 'cmorgan@northsummitbank.com',
-        resourceName: form.instanceName.trim() || catalogItem.displayName,
-        resourceKind,
-      })
-    }
 
     const detailSpecRows = catalogDetailSpecRows
     const vmInstanceTypeParts = isVmCatalogItem
@@ -2462,16 +2450,6 @@ export function TenantUserLaunchInstanceWizard({
           </Content>
         </Alert>
 
-        <Checkbox
-          id="launch-notify-ready-failed"
-          className="tenant-user-launch-wizard__notify-opt-in"
-          label="Email me when this resource is ready or fails"
-          description="Creates a personal email notification for this launch. Digests are not supported."
-          isChecked={form.notifyOnReadyOrFailed}
-          onChange={(_e, checked) =>
-            setForm((current) => ({ ...current, notifyOnReadyOrFailed: checked }))
-          }
-        />
       </div>
     )
   }
