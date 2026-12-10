@@ -111,7 +111,7 @@ type ProjectRow = {
   dimensionId: QuotaDimensionId
   dimension: QuotaDimension
   service: string
-  ceiling: number
+  parentLimit: number
   projectLimit: number | null
   hasProjectLimit: boolean
   effectiveLimit: number
@@ -485,17 +485,17 @@ export function TenantAdminQuotasPage({
     }
     return DEFAULTS_TABLE_DIMENSION_IDS.map((dimensionId) => {
       const dimension = getQuotaDimension(dimensionId)
-      const ceiling = maxAssignableProjectLimit(selectedProject.id, dimensionId)
+      const parentLimit = maxAssignableProjectLimit(selectedProject.id, dimensionId)
       const overrideValue = selectedOverrides[dimensionId]
       const hasProjectLimit = typeof overrideValue === 'number' && overrideValue > 0
-      const effectiveLimit = hasProjectLimit ? overrideValue : ceiling
+      const effectiveLimit = hasProjectLimit ? overrideValue : parentLimit
       const used = selectedProject.used[dimensionId]
       const state = getQuotaDimensionState(used, effectiveLimit)
       return {
         dimensionId,
         dimension,
         service: getQuotaDomain(dimension.domainId).label,
-        ceiling,
+        parentLimit,
         projectLimit: hasProjectLimit ? overrideValue : null,
         hasProjectLimit,
         effectiveLimit,
@@ -594,7 +594,7 @@ export function TenantAdminQuotasPage({
       const values: (string | number)[][] = [
         [left.dimension.label, right.dimension.label],
         [left.service, right.service],
-        [left.ceiling, right.ceiling],
+        [left.parentLimit, right.parentLimit],
         [
           left.hasProjectLimit ? (left.projectLimit ?? 0) : -1,
           right.hasProjectLimit ? (right.projectLimit ?? 0) : -1,
@@ -655,7 +655,7 @@ export function TenantAdminQuotasPage({
 
   const modalResources = resourcesForService(modalServiceId)
   const modalDimension = getQuotaDimension(modalDimensionId)
-  const modalCeiling = selectedProject
+  const modalParentLimit = selectedProject
     ? maxAssignableProjectLimit(selectedProject.id, modalDimensionId)
     : 0
 
@@ -754,8 +754,8 @@ export function TenantAdminQuotasPage({
     if (!selectedProject) {
       return
     }
-    const ceiling = maxAssignableProjectLimit(selectedProject.id, dimensionId)
-    updateProjectQuotaLimit(selectedProject.id, dimensionId, ceiling)
+    const parentLimit = maxAssignableProjectLimit(selectedProject.id, dimensionId)
+    updateProjectQuotaLimit(selectedProject.id, dimensionId, parentLimit)
     setProjectOverrides((current) => {
       const nextForProject = { ...current[selectedProject.id] }
       delete nextForProject[dimensionId]
@@ -1192,7 +1192,7 @@ export function TenantAdminQuotasPage({
                   <Tr>
                     <Th sort={getProjectsSortParams(0)}>Resource</Th>
                     <Th sort={getProjectsSortParams(1)}>Service</Th>
-                    <Th sort={getProjectsSortParams(2)}>Ceiling</Th>
+                    <Th sort={getProjectsSortParams(2)}>Limit</Th>
                     <Th sort={getProjectsSortParams(3)}>Project limit</Th>
                     <Th sort={getProjectsSortParams(4)}>Usage</Th>
                     <Th sort={getProjectsSortParams(5)}>Status</Th>
@@ -1218,8 +1218,8 @@ export function TenantAdminQuotasPage({
                         <Td dataLabel="Service" className="provider-admin-quotas__cell--middle">
                           {row.service}
                         </Td>
-                        <Td dataLabel="Ceiling" className="provider-admin-quotas__cell--middle">
-                          {formatQuotaLimitValue(row.ceiling, row.dimension.unit)}
+                        <Td dataLabel="Limit" className="provider-admin-quotas__cell--middle">
+                          {formatQuotaLimitValue(row.parentLimit, row.dimension.unit)}
                         </Td>
                         <Td
                           dataLabel="Project limit"
@@ -1525,8 +1525,8 @@ export function TenantAdminQuotasPage({
         />
         <ModalBody>
           <Content component="p" className="provider-admin-quotas__section-lede">
-            Applies to {selectedProject?.name ?? 'this project'}. Ceiling{' '}
-            {formatQuotaLimitValue(modalCeiling, modalDimension.unit)}. Clear later to inherit.
+            Applies to {selectedProject?.name ?? 'this project'}. Limit{' '}
+            {formatQuotaLimitValue(modalParentLimit, modalDimension.unit)}. Clear later to inherit.
           </Content>
           <Form className="provider-admin-quotas__default-limit-form">
             <FormGroup label="Service" isRequired fieldId="ta-project-service">
@@ -1581,18 +1581,18 @@ export function TenantAdminQuotasPage({
                 id="ta-project-limit"
                 value={modalValue}
                 min={0}
-                max={modalCeiling > 0 ? modalCeiling : undefined}
+                max={modalParentLimit > 0 ? modalParentLimit : undefined}
                 onMinus={() => setModalValue((current) => Math.max(0, current - 1))}
                 onPlus={() =>
                   setModalValue((current) =>
-                    modalCeiling > 0 ? Math.min(modalCeiling, current + 1) : current + 1,
+                    modalParentLimit > 0 ? Math.min(modalParentLimit, current + 1) : current + 1,
                   )
                 }
                 onChange={(event) => {
                   const next = Number((event.target as HTMLInputElement).value)
                   if (Number.isFinite(next)) {
                     const capped =
-                      modalCeiling > 0 ? Math.min(modalCeiling, Math.max(0, next)) : Math.max(0, next)
+                      modalParentLimit > 0 ? Math.min(modalParentLimit, Math.max(0, next)) : Math.max(0, next)
                     setModalValue(capped)
                   }
                 }}

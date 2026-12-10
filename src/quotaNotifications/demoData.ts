@@ -365,7 +365,7 @@ export const QUOTA_PROFILES: readonly QuotaProfile[] = [
   {
     id: 'unlimited',
     label: 'Unlimited',
-    description: 'No soft ceilings — still tracked against physical capacity.',
+    description: 'No soft limits — still tracked against physical capacity.',
     limits: createEmptyQuotaLimits(0),
   },
 ]
@@ -474,7 +474,7 @@ export const TENANT_QUOTA_ALLOCATIONS: readonly TenantQuotaAllocation[] = [
   },
 ]
 
-/** North Summit Bank tenant view (nested project ceilings). */
+/** North Summit Bank tenant view (nested project limits). */
 export const TENANT_VIEW_LIMITS: QuotaLimits = { ...TENANT_QUOTA_ALLOCATIONS[0].limits }
 export const TENANT_VIEW_USED: QuotaLimits = { ...TENANT_QUOTA_ALLOCATIONS[0].used }
 
@@ -506,7 +506,7 @@ export const PROJECT_QUOTA_ROWS: readonly ProjectQuotaRow[] = [
       virtualNetworks: 4,
       controlPlanes: 1,
     },
-    // Healthy project usage — tenant-level attention stays on Ceiling only.
+    // Healthy project usage — tenant-level attention stays on Limits only.
     used: {
       ...createEmptyQuotaLimits(),
       vcpu: 14,
@@ -713,12 +713,12 @@ export const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
     actionLabel: 'Open Catalog',
     navTarget: 'catalog',
   },
-  // Tenant Admin — tenant ceiling + team delivery channels.
+  // Tenant Admin — tenant limit + team delivery channels.
   {
     id: 'ta-quota-85',
     persona: 'tenant-admin',
     severity: 'warning',
-    title: 'Tenant ceiling at 81% vCPU',
+    title: 'Tenant limit at 81% vCPU',
     description:
       'North Summit Bank is using 52 / 64 vCPUs. Team threshold (80%) crossed — Slack #platform-ops notified.',
     timestamp: '8 min ago',

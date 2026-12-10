@@ -134,7 +134,7 @@ const DEMO_AUDIT: QuotaAuditEvent[] = [
     at: '2026-11-18T09:15:00Z',
     actor: 'Jordan Lee',
     action: 'Project quota updated',
-    detail: `${DEMO_NESTED_PROJECT_NAME} nested under ${DEMO_TENANT_PROJECT_NAME} (8 vCPU ceiling).`,
+    detail: `${DEMO_NESTED_PROJECT_NAME} nested under ${DEMO_TENANT_PROJECT_NAME} (8 vCPU limit).`,
   },
 ]
 
@@ -576,7 +576,7 @@ export function updateProjectQuotaLimit(
     const dimensionMeta = getQuotaDimension(dimension)
     return {
       ok: false,
-      reason: `${dimensionMeta.label} cannot exceed parent/tenant ceiling (${maxAllowed} ${dimensionMeta.unit}).`,
+      reason: `${dimensionMeta.label} cannot exceed parent/tenant limit (${maxAllowed} ${dimensionMeta.unit}).`,
     }
   }
 

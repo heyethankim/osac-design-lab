@@ -31,7 +31,7 @@ describe('quota foundation', () => {
     expect(small.ok).toBe(true)
   })
 
-  it('enforces parent ceiling when editing nested project limits', () => {
+  it('enforces parent limit when editing nested project limits', () => {
     const maxVcpu = maxAssignableProjectLimit('project_edge-inference', 'vcpu')
     expect(maxVcpu).toBe(24)
     const tooHigh = updateProjectQuotaLimit('project_edge-inference', 'vcpu', 100)

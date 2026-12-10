@@ -1378,7 +1378,7 @@ export function TenantOnboardingWizard({
     const profile = getQuotaProfile(profileId)
     const limits = profile.limits
     if (profile.id === 'unlimited') {
-      return 'No soft ceilings — usage still tracked against platform capacity.'
+      return 'No soft limits — usage still tracked against platform capacity.'
     }
     return `${limits.vcpu} vCPU · ${limits.memoryGiB} GiB · ${limits.gpuH100 + limits.gpuA100} GPUs · ${limits.bmStandard + limits.bmGpu} bare metal · ${limits.controlPlanes} clusters`
   }

@@ -27,7 +27,7 @@ export type PlatformQuotaLimit = {
   label: string
   unit: string
   allocated: number
-  ceiling: number
+  limit: number
 }
 
 export type TenantQuotaAllocation = {
@@ -51,10 +51,10 @@ export type MeteringRecord = {
 }
 
 export const PLATFORM_QUOTA_LIMITS: PlatformQuotaLimit[] = [
-  { id: 'vcpus', label: 'vCPUs', unit: 'cores', allocated: 704, ceiling: 1200 },
-  { id: 'memory', label: 'Memory', unit: 'GiB', allocated: 5632, ceiling: 10240 },
-  { id: 'gpu', label: 'GPU units', unit: 'GPUs', allocated: 16, ceiling: 32 },
-  { id: 'instances', label: 'BMaaS instances', unit: 'instances', allocated: 31, ceiling: 80 },
+  { id: 'vcpus', label: 'vCPUs', unit: 'cores', allocated: 704, limit: 1200 },
+  { id: 'memory', label: 'Memory', unit: 'GiB', allocated: 5632, limit: 10240 },
+  { id: 'gpu', label: 'GPU units', unit: 'GPUs', allocated: 16, limit: 32 },
+  { id: 'instances', label: 'BMaaS instances', unit: 'instances', allocated: 31, limit: 80 },
 ]
 
 export const TENANT_QUOTA_ALLOCATIONS: TenantQuotaAllocation[] = [

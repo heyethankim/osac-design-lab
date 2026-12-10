@@ -53,7 +53,7 @@ export function ResizeScaleQuotaGuardrails({
       <CardBody>
         <Content component="p" className="quota-provision-guardrails__lede">
           Quota is checked before resize or scale-up the same way as provisioning. Lowering a
-          ceiling never removes running workloads — only growth is blocked.
+          limit never removes running workloads — only growth is blocked.
         </Content>
 
         <label className="quota-provision-guardrails__label" htmlFor="quota-resize-select">

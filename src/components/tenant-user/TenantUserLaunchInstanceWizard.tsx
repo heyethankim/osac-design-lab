@@ -1487,7 +1487,7 @@ export function TenantUserLaunchInstanceWizard({
             <HelperText>
               <HelperTextItem>
                 Quota is checked before provisioning against the ml-project project, its parents, and
-                the tenant ceiling. Existing VMs are never removed when a limit is lowered.
+                the tenant limit. Existing VMs are never removed when a limit is lowered.
               </HelperTextItem>
             </HelperText>
           </FormHelperText>

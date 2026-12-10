@@ -56,7 +56,7 @@ export function ProvisioningQuotaGuardrails({
       <CardBody>
         <Content component="p" className="quota-provision-guardrails__lede">
           Quota is checked before provisioning against this project, parent projects, and the
-          tenant ceiling. Oversized flavors are disabled with a clear reason.
+          tenant limit. Oversized flavors are disabled with a clear reason.
         </Content>
 
         <label className="quota-provision-guardrails__label" htmlFor="quota-flavor-select">

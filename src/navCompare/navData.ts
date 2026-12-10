@@ -425,7 +425,7 @@ export const providerAdminNavDesign2: PersonaNavConfig = {
           id: 'quotas',
           label: 'Quotas',
           description:
-            'Assign capacity with quota profiles, track over-commit, and set per-tenant ceilings.',
+            'Assign capacity with quota profiles, track over-commit, and set per-tenant limits.',
         },
         {
           id: 'notifications',
@@ -603,7 +603,7 @@ export const tenantAdminNavDesign2: PersonaNavConfig = {
           id: 'quotas',
           label: 'Quotas',
           description:
-            'See tenant ceilings, distribute project quotas, and request increases from the provider.',
+            'See tenant limits, distribute project quotas, and request increases from the provider.',
         },
         {
           id: 'notifications',
