@@ -167,7 +167,6 @@ export type OrganizationSetupNextAction = 'billing' | 'idp' | 'rbac'
 
 export const TENANT_ONBOARDING_STEPS = [
   { id: 'general', label: 'General' },
-  { id: 'quota', label: 'Quota' },
   { id: 'billing_account', label: 'Billing' },
   { id: 'review', label: 'Review' },
 ] as const

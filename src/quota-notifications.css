@@ -701,17 +701,6 @@
   width: 100%;
 }
 
-.tenant-onboarding__quota-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
-  gap: var(--pf-t--global--spacer--md);
-}
-
-.tenant-onboarding__quota-card {
-  text-align: start;
-  min-height: 8.5rem;
-}
-
 .provider-admin-quotas__apply {
   margin-block-start: var(--pf-t--global--spacer--xl);
   padding: var(--pf-t--global--spacer--md) var(--pf-t--global--spacer--lg);

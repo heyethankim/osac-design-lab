@@ -106,8 +106,10 @@ import type { QuotaProfileId } from '../../quotaNotifications/demoData'
 import {
   assignTenantQuotaProfile,
   getQuotaProfile,
-  listQuotaProfiles,
 } from '../../quotaNotifications/quotaFoundation'
+
+/** Applied automatically at register — managed later under Quotas. */
+const DEFAULT_ONBOARDING_QUOTA_PROFILE: QuotaProfileId = 'medium'
 
 /**
  * External billing ID Design Lab variants.
@@ -253,11 +255,9 @@ export function TenantOnboardingWizard({
   const [linkError, setLinkError] = useState<string | null>(null)
   const [isLinking, setIsLinking] = useState(false)
   const [quotaProfileId, setQuotaProfileId] = useState<QuotaProfileId>(
-    () => sourceOrganization?.quotaProfileId ?? 'medium',
+    () => sourceOrganization?.quotaProfileId ?? DEFAULT_ONBOARDING_QUOTA_PROFILE,
   )
-  const [quotaProfiles, setQuotaProfiles] = useState(() => listQuotaProfiles())
-  const selectedQuotaProfile =
-    quotaProfiles.find((profile) => profile.id === quotaProfileId) ?? getQuotaProfile(quotaProfileId)
+  const selectedQuotaProfile = getQuotaProfile(quotaProfileId)
   const linkBillingNow = !hideIntegratedBillingUi && billingLinkTiming === 'now'
   const usesExternalBillingOnly = hideIntegratedBillingUi || billingLinkTiming === 'later'
   const selectedBillingPlatform = getBillingPlatformOption(billingPlatformId)
@@ -405,7 +405,7 @@ export function TenantOnboardingWizard({
     setSelectedAccountName('')
     setLinkError(null)
     setIsLinking(false)
-    setQuotaProfileId('medium')
+    setQuotaProfileId(DEFAULT_ONBOARDING_QUOTA_PROFILE)
   }
 
   const handleClose = () => {
@@ -425,8 +425,6 @@ export function TenantOnboardingWizard({
       return
     }
 
-    setQuotaProfiles(listQuotaProfiles())
-
     if (sourceOrganization) {
       const linkedReference =
         sourceOrganization.m360AccountId?.trim() ||
@@ -437,7 +435,9 @@ export function TenantOnboardingWizard({
       const billingDefaults = getDefaultBillingSelections(sourceOrganization)
       setForm(formFromRegisteredOrganization(sourceOrganization))
       setCreatedOrganization(sourceOrganization)
-      setQuotaProfileId(sourceOrganization.quotaProfileId ?? 'medium')
+      setQuotaProfileId(
+        sourceOrganization.quotaProfileId ?? DEFAULT_ONBOARDING_QUOTA_PROFILE,
+      )
       setSelectedAccountName(
         resumedAccount
           ? getM360AccountTenantName(resumedAccount)
@@ -450,7 +450,7 @@ export function TenantOnboardingWizard({
     }
 
     setForm(buildTenantOnboardingForm(getProviderRegisteredOrganizations()))
-    setQuotaProfileId('medium')
+    setQuotaProfileId(DEFAULT_ONBOARDING_QUOTA_PROFILE)
     setSelectedAccountName(DEFAULT_ONBOARDING_M360_ACCOUNT_NAME)
   }, [editingOrganization, isOpen, resumeOrganization])
 
@@ -1361,8 +1361,11 @@ export function TenantOnboardingWizard({
             </DescriptionListGroup>
           ) : null}
           <DescriptionListGroup>
-            <DescriptionListTerm>Quota profile</DescriptionListTerm>
-            <DescriptionListDescription>{selectedQuotaProfile.label}</DescriptionListDescription>
+            <DescriptionListTerm>Quotas</DescriptionListTerm>
+            <DescriptionListDescription>
+              {selectedQuotaProfile.label} profile applied by default. Manage limits anytime under
+              Quotas.
+            </DescriptionListDescription>
           </DescriptionListGroup>
         </DescriptionList>
         {linkError ? (
@@ -1374,85 +1377,10 @@ export function TenantOnboardingWizard({
     )
   }
 
-  function quotaProfileSummary(profileId: QuotaProfileId): string {
-    const profile = getQuotaProfile(profileId)
-    const limits = profile.limits
-    if (profile.id === 'unlimited') {
-      return 'No soft limits — usage still tracked against platform capacity.'
-    }
-    return `${limits.vcpu} vCPU · ${limits.memoryGiB} GiB · ${limits.gpuH100 + limits.gpuA100} GPUs · ${limits.bmStandard + limits.bmGpu} bare metal · ${limits.controlPlanes} clusters`
-  }
-
-  function renderQuotaStep() {
-    return (
-      <div className="provider-admin-organizations__wizard-step tenant-onboarding__step">
-        <Content component="p" className="provider-admin-organizations__wizard-lede">
-          Choose a starting profile. Full limits live under Quotas; you can change them later.
-        </Content>
-        <div
-          className="provider-setup-template__card-group tenant-onboarding__quota-cards"
-          role="radiogroup"
-          aria-label="Quota profile"
-        >
-          {quotaProfiles.map((profile) => {
-            const isSelected = quotaProfileId === profile.id
-            const titleId = `tenant-onboarding-quota-${profile.id}-title`
-            const isRecommended = profile.id === 'medium'
-
-            return (
-              <button
-                key={profile.id}
-                type="button"
-                role="radio"
-                aria-checked={isSelected}
-                aria-labelledby={titleId}
-                className={`provider-setup-template__select-card tenant-onboarding__quota-card${
-                  isSelected ? ' provider-setup-template__select-card--selected' : ''
-                }`}
-                onClick={() => setQuotaProfileId(profile.id)}
-              >
-                {isSelected ? (
-                  <Label
-                    color="grey"
-                    isCompact
-                    className="provider-setup-template__select-card-selected-badge"
-                  >
-                    Selected
-                  </Label>
-                ) : isRecommended ? (
-                  <Label
-                    color="blue"
-                    isCompact
-                    className="provider-setup-template__select-card-selected-badge"
-                  >
-                    Recommended
-                  </Label>
-                ) : null}
-                <Title
-                  id={titleId}
-                  headingLevel="h3"
-                  size="md"
-                  className="provider-setup-template__select-card-title"
-                >
-                  {profile.label}
-                </Title>
-                <Content component="p" className="provider-setup-template__select-card-detail">
-                  {quotaProfileSummary(profile.id)}
-                </Content>
-              </button>
-            )
-          })}
-        </div>
-      </div>
-    )
-  }
-
   function renderStepContent(stepId: TenantOnboardingStepId) {
     switch (stepId) {
       case 'general':
         return renderGeneralStep()
-      case 'quota':
-        return renderQuotaStep()
       case 'billing_account':
         return renderBillingAccountStep()
       case 'review':
@@ -1473,12 +1401,6 @@ export function TenantOnboardingWizard({
           }
         />
       )
-    }
-
-    if (stepId === 'quota') {
-      return wrapStepFooter({
-        isNextDisabled: false,
-      })
     }
 
     if (stepId === 'billing_account') {
