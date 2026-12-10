@@ -1283,7 +1283,7 @@ export function ProviderAdminQuotasPage() {
                     <Th>Tenant</Th>
                     <Th>Resource</Th>
                     <Th>Service</Th>
-                    <Th>Requested limit</Th>
+                    <Th>Increase</Th>
                     <Th>Requested by</Th>
                     <Th>Status</Th>
                     <Th screenReaderText="Actions" />
@@ -1319,7 +1319,7 @@ export function ProviderAdminQuotasPage() {
                           {service}
                         </Td>
                         <Td
-                          dataLabel="Requested limit"
+                          dataLabel="Increase"
                           className="provider-admin-quotas__cell--middle"
                         >
                           +{formatQuotaLimitValue(amount, dimension.unit)}

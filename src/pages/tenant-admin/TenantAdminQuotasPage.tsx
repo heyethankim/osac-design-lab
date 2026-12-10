@@ -10,8 +10,11 @@ import {
   DropdownList,
   Form,
   FormGroup,
+  FormHelperText,
   FormSelect,
   FormSelectOption,
+  HelperText,
+  HelperTextItem,
   Label,
   MenuToggle,
   Modal,
@@ -655,6 +658,9 @@ export function TenantAdminQuotasPage({
 
   const modalResources = resourcesForService(modalServiceId)
   const modalDimension = getQuotaDimension(modalDimensionId)
+  const modalCurrentTenantLimit = tenantLimits[modalDimensionId]
+  const modalRequestedNewLimit =
+    modalValue > 0 ? modalCurrentTenantLimit + modalValue : null
   const modalParentLimit = selectedProject
     ? maxAssignableProjectLimit(selectedProject.id, modalDimensionId)
     : 0
@@ -1380,7 +1386,7 @@ export function TenantAdminQuotasPage({
                   <Tr>
                     <Th sort={getRequestsSortParams(0)}>Resource</Th>
                     <Th sort={getRequestsSortParams(1)}>Service</Th>
-                    <Th sort={getRequestsSortParams(2)}>Requested limit</Th>
+                    <Th sort={getRequestsSortParams(2)}>Increase</Th>
                     <Th sort={getRequestsSortParams(3)}>Requested by</Th>
                     <Th sort={getRequestsSortParams(4)}>Status</Th>
                   </Tr>
@@ -1405,7 +1411,7 @@ export function TenantAdminQuotasPage({
                           {service}
                         </Td>
                         <Td
-                          dataLabel="Requested limit"
+                          dataLabel="Increase"
                           className="provider-admin-quotas__cell--middle"
                         >
                           +{formatQuotaLimitValue(amount, dimension.unit)}
@@ -1479,7 +1485,7 @@ export function TenantAdminQuotasPage({
               </FormSelect>
             </FormGroup>
             <FormGroup
-              label={`Requested limit (${modalDimension.unit})`}
+              label={`Increase by (${modalDimension.unit})`}
               isRequired
               fieldId="ta-request-limit"
             >
@@ -1496,6 +1502,20 @@ export function TenantAdminQuotasPage({
                   }
                 }}
               />
+              <FormHelperText>
+                <HelperText>
+                  <HelperTextItem>
+                    Current limit:{' '}
+                    {formatQuotaLimitValue(modalCurrentTenantLimit, modalDimension.unit)}
+                    {modalRequestedNewLimit !== null
+                      ? ` · New limit: ${formatQuotaLimitValue(
+                          modalRequestedNewLimit,
+                          modalDimension.unit,
+                        )}`
+                      : null}
+                  </HelperTextItem>
+                </HelperText>
+              </FormHelperText>
             </FormGroup>
           </Form>
         </ModalBody>
