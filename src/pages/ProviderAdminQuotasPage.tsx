@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert,
   Badge,
@@ -240,6 +240,11 @@ export function ProviderAdminQuotasPage() {
   }))
   const [requests, setRequests] = useState<QuotaIncreaseRequest[]>(() => listQuotaRequests())
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
+  const [highlightedDefaultDimensionId, setHighlightedDefaultDimensionId] =
+    useState<QuotaDimensionId | null>(null)
+  const [highlightedOverrideDimensionId, setHighlightedOverrideDimensionId] =
+    useState<QuotaDimensionId | null>(null)
+  const highlightClearTimeoutRef = useRef<number | null>(null)
   const [limitModal, setLimitModal] = useState<LimitModalState | null>(null)
   const [modalServiceId, setModalServiceId] = useState<QuotaDomainId>('vmaas')
   const [modalDimensionId, setModalDimensionId] = useState<QuotaDimensionId>('vcpu')
@@ -278,6 +283,44 @@ export function ProviderAdminQuotasPage() {
     window.addEventListener('osac-quota-foundation-changed', refresh)
     return () => window.removeEventListener('osac-quota-foundation-changed', refresh)
   }, [])
+
+  useEffect(() => {
+    return () => {
+      if (highlightClearTimeoutRef.current != null) {
+        window.clearTimeout(highlightClearTimeoutRef.current)
+      }
+    }
+  }, [])
+
+  const clearRowHighlights = () => {
+    if (highlightClearTimeoutRef.current != null) {
+      window.clearTimeout(highlightClearTimeoutRef.current)
+      highlightClearTimeoutRef.current = null
+    }
+    setHighlightedDefaultDimensionId(null)
+    setHighlightedOverrideDimensionId(null)
+  }
+
+  const scheduleRowHighlight = (
+    dimensionId: QuotaDimensionId,
+    target: 'default' | 'override',
+  ) => {
+    if (highlightClearTimeoutRef.current != null) {
+      window.clearTimeout(highlightClearTimeoutRef.current)
+    }
+    if (target === 'default') {
+      setHighlightedOverrideDimensionId(null)
+      setHighlightedDefaultDimensionId(dimensionId)
+    } else {
+      setHighlightedDefaultDimensionId(null)
+      setHighlightedOverrideDimensionId(dimensionId)
+    }
+    highlightClearTimeoutRef.current = window.setTimeout(() => {
+      setHighlightedDefaultDimensionId(null)
+      setHighlightedOverrideDimensionId(null)
+      highlightClearTimeoutRef.current = null
+    }, 4000)
+  }
 
   const selectedTenant =
     TENANT_QUOTA_ALLOCATIONS.find((tenant) => tenant.tenantId === selectedTenantId) ??
@@ -626,6 +669,7 @@ export function ProviderAdminQuotasPage() {
     setModalValue(Math.max(1, defaultLimits[target]))
     setLimitModal({ kind: 'default', mode, dimensionId: mode === 'edit' ? target : undefined })
     setStatusMessage(null)
+    clearRowHighlights()
   }
 
   const openOverrideModal = (mode: 'set' | 'edit', dimensionId?: QuotaDimensionId) => {
@@ -640,6 +684,7 @@ export function ProviderAdminQuotasPage() {
     setModalValue(Math.max(1, current ?? defaultLimits[target] ?? 1))
     setLimitModal({ kind: 'override', mode, dimensionId: mode === 'edit' ? target : undefined })
     setStatusMessage(null)
+    clearRowHighlights()
   }
 
   const handleModalServiceChange = (serviceId: QuotaDomainId) => {
@@ -665,6 +710,7 @@ export function ProviderAdminQuotasPage() {
   const handleSaveLimit = () => {
     const dimension = getQuotaDimension(modalDimensionId)
     if (isOverrideModal) {
+      const wasInherit = selectedOverrides[modalDimensionId] === undefined
       setTenantOverrides((current) => ({
         ...current,
         [selectedTenantId]: {
@@ -678,21 +724,33 @@ export function ProviderAdminQuotasPage() {
           dimension.unit,
         )}`,
       )
+      if (wasInherit) {
+        scheduleRowHighlight(modalDimensionId, 'override')
+      } else {
+        clearRowHighlights()
+      }
       closeLimitModal()
       return
     }
 
+    const wasNotSet = defaultLimits[modalDimensionId] <= 0
     const next = setPlatformDefaultLimit(modalDimensionId, modalValue)
     setDefaultLimits(next)
     setStatusMessage(
       `${dimension.label} default set to ${formatQuotaLimitValue(modalValue, dimension.unit)}`,
     )
+    if (wasNotSet) {
+      scheduleRowHighlight(modalDimensionId, 'default')
+    } else {
+      clearRowHighlights()
+    }
     closeLimitModal()
   }
 
   const requestClearDefault = (dimensionId: QuotaDimensionId) => {
     setClearDefaultDimensionId(dimensionId)
     setStatusMessage(null)
+    clearRowHighlights()
   }
 
   const closeClearDefaultModal = () => {
@@ -722,6 +780,7 @@ export function ProviderAdminQuotasPage() {
     })
     const dimension = getQuotaDimension(dimensionId)
     setStatusMessage(`${dimension.label} override cleared (Inherit)`)
+    clearRowHighlights()
   }
 
   const getDefaultRowActions = (dimensionId: QuotaDimensionId): IAction[] => [
@@ -763,6 +822,7 @@ export function ProviderAdminQuotasPage() {
   const handleTabSelect = (_event: unknown, eventKey: string | number) => {
     setActiveTab(String(eventKey) as QuotasTabId)
     setStatusMessage(null)
+    clearRowHighlights()
     setDefaultsFiltersExpanded(false)
     setTenantsFiltersExpanded(false)
     setRequestsFiltersExpanded(false)
@@ -919,7 +979,10 @@ export function ProviderAdminQuotasPage() {
                 </Thead>
                 <Tbody>
                   {sortedDefaultRows.map((row) => (
-                    <Tr key={row.dimensionId}>
+                    <Tr
+                      key={row.dimensionId}
+                      isRowSelected={row.dimensionId === highlightedDefaultDimensionId}
+                    >
                       <Td dataLabel="Resource">
                         <Content component="p" className="provider-admin-quotas__primary-cell">
                           {row.dimension.label}
@@ -1009,6 +1072,7 @@ export function ProviderAdminQuotasPage() {
                       }
                       setSelectedTenantId(String(value))
                       setStatusMessage(null)
+                      clearRowHighlights()
                       clearTenantsFilters()
                       setIsTenantDropdownOpen(false)
                     }}
@@ -1173,7 +1237,10 @@ export function ProviderAdminQuotasPage() {
                   {sortedTenantRows.map((row) => {
                     const status = statusLabel(row.state)
                     return (
-                      <Tr key={row.dimensionId}>
+                      <Tr
+                        key={row.dimensionId}
+                        isRowSelected={row.dimensionId === highlightedOverrideDimensionId}
+                      >
                         <Td dataLabel="Resource">
                           <Content component="p" className="provider-admin-quotas__primary-cell">
                             {row.dimension.label}

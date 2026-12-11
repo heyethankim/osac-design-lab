@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   Alert,
   AlertActionCloseButton,
@@ -228,6 +228,9 @@ export function TenantAdminQuotasPage({
   const [requests, setRequests] = useState(() => listQuotaRequests())
   const [requestStatus, setRequestStatus] = useState<string | null>(null)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
+  const [highlightedProjectDimensionId, setHighlightedProjectDimensionId] =
+    useState<QuotaDimensionId | null>(null)
+  const highlightClearTimeoutRef = useRef<number | null>(null)
   const [selectedProjectId, setSelectedProjectId] = useState(() => {
     const synced = syncProjectQuotasWithTenantProjects(getTenantProjects(tenantSlug))
     if (initialProjectId && synced.some((project) => project.id === initialProjectId)) {
@@ -283,6 +286,33 @@ export function TenantAdminQuotasPage({
     return () => window.removeEventListener('osac-quota-foundation-changed', onChange)
   }, [tenantSlug])
 
+  const clearProjectRowHighlight = () => {
+    if (highlightClearTimeoutRef.current != null) {
+      window.clearTimeout(highlightClearTimeoutRef.current)
+      highlightClearTimeoutRef.current = null
+    }
+    setHighlightedProjectDimensionId(null)
+  }
+
+  const highlightProjectRow = (dimensionId: QuotaDimensionId) => {
+    if (highlightClearTimeoutRef.current != null) {
+      window.clearTimeout(highlightClearTimeoutRef.current)
+    }
+    setHighlightedProjectDimensionId(dimensionId)
+    highlightClearTimeoutRef.current = window.setTimeout(() => {
+      setHighlightedProjectDimensionId(null)
+      highlightClearTimeoutRef.current = null
+    }, 4000)
+  }
+
+  useEffect(() => {
+    return () => {
+      if (highlightClearTimeoutRef.current != null) {
+        window.clearTimeout(highlightClearTimeoutRef.current)
+      }
+    }
+  }, [])
+
   useEffect(() => {
     if (!initialProjectId) {
       return
@@ -292,6 +322,7 @@ export function TenantAdminQuotasPage({
       setSelectedProjectId(initialProjectId)
       setActiveTab('projects')
       setStatusMessage(null)
+      clearProjectRowHighlight()
     }
     onInitialProjectConsumed?.()
   }, [initialProjectId, onInitialProjectConsumed, tenantSlug])
@@ -714,6 +745,8 @@ export function TenantAdminQuotasPage({
       setModalDimensionId('vcpu')
       setModalValue(0)
     }
+    setStatusMessage(null)
+    clearProjectRowHighlight()
     setIsProjectLimitOpen(true)
   }
 
@@ -753,6 +786,8 @@ export function TenantAdminQuotasPage({
     if (!selectedProject || modalValue <= 0) {
       return
     }
+    const existing = projectOverrides[selectedProject.id]?.[modalDimensionId]
+    const wasInherit = !(typeof existing === 'number' && existing > 0)
     const result = updateProjectQuotaLimit(selectedProject.id, modalDimensionId, modalValue)
     if (!result.ok) {
       setStatusMessage(result.reason)
@@ -769,6 +804,11 @@ export function TenantAdminQuotasPage({
     setStatusMessage(
       `${dimension.label} project limit set to ${formatQuotaLimitValue(modalValue, dimension.unit)}`,
     )
+    if (wasInherit) {
+      highlightProjectRow(modalDimensionId)
+    } else {
+      clearProjectRowHighlight()
+    }
     setIsProjectLimitOpen(false)
     refresh()
   }
@@ -786,6 +826,7 @@ export function TenantAdminQuotasPage({
     })
     const dimension = getQuotaDimension(dimensionId)
     setStatusMessage(`${dimension.label} project limit cleared (Inherit)`)
+    clearProjectRowHighlight()
     refresh()
   }
 
@@ -838,6 +879,7 @@ export function TenantAdminQuotasPage({
         onSelect={(_event, eventKey) => {
           setActiveTab(String(eventKey) as QuotasTabId)
           setStatusMessage(null)
+          clearProjectRowHighlight()
           setLimitsFiltersExpanded(false)
           setProjectsFiltersExpanded(false)
           setRequestsFiltersExpanded(false)
@@ -1083,6 +1125,7 @@ export function TenantAdminQuotasPage({
                       }
                       setSelectedProjectId(String(value))
                       setStatusMessage(null)
+                      clearProjectRowHighlight()
                       clearProjectsFilters()
                       setIsProjectDropdownOpen(false)
                     }}
@@ -1262,7 +1305,10 @@ export function TenantAdminQuotasPage({
                   {sortedProjectRows.map((row) => {
                     const status = statusLabel(row.state)
                     return (
-                      <Tr key={row.dimensionId}>
+                      <Tr
+                        key={row.dimensionId}
+                        isRowSelected={row.dimensionId === highlightedProjectDimensionId}
+                      >
                         <Td dataLabel="Resource">
                           <Content component="p" className="provider-admin-quotas__primary-cell">
                             {row.dimension.label}
