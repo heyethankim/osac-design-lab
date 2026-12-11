@@ -638,11 +638,13 @@
   margin-block-end: var(--pf-t--global--spacer--md);
 }
 
-.tenant-admin-quotas__usage-summary {
+.tenant-admin-quotas__usage-summary,
+.provider-admin-quotas__usage-summary {
   margin-block-end: var(--pf-t--global--spacer--md);
 }
 
-.tenant-admin-quotas__usage-summary-actions {
+.tenant-admin-quotas__usage-summary-actions,
+.provider-admin-quotas__usage-summary-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

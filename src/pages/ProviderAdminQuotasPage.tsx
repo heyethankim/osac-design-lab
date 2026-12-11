@@ -470,6 +470,23 @@ export function ProviderAdminQuotasPage() {
     })
   }, [filteredDefaultRows, defaultsSort])
 
+  const tenantsUsageSummary = useMemo(() => {
+    let critical = 0
+    let nearLimit = 0
+    for (const row of tenantRows) {
+      if (row.state === 'danger' || row.state === 'over-limit') {
+        critical += 1
+      } else if (row.state === 'warning') {
+        nearLimit += 1
+      }
+    }
+    return { critical, nearLimit }
+  }, [tenantRows])
+
+  const applyTenantsStatusFilter = (next: TenantsStatusFilter) => {
+    setTenantsStatusFilter((current) => (current === next ? 'all' : next))
+  }
+
   const filteredTenantRows = useMemo(() => {
     const query = tenantsSearch.trim().toLowerCase()
     return tenantRows.filter((row) => {
@@ -938,6 +955,42 @@ export function ProviderAdminQuotasPage() {
 
       {activeTab === 'tenants' ? (
         <div className="provider-admin-quotas__tenants">
+          {tenantsUsageSummary.critical > 0 || tenantsUsageSummary.nearLimit > 0 ? (
+            <Alert
+              variant={tenantsUsageSummary.critical > 0 ? 'danger' : 'warning'}
+              isInline
+              title="Usage alerts"
+              className="provider-admin-quotas__usage-summary"
+            >
+              <div className="provider-admin-quotas__usage-summary-actions">
+                {tenantsUsageSummary.critical > 0 ? (
+                  <Button
+                    variant="link"
+                    isInline
+                    onClick={() => applyTenantsStatusFilter('critical')}
+                    aria-pressed={tenantsStatusFilter === 'critical'}
+                  >
+                    {tenantsStatusFilter === 'critical'
+                      ? 'Clear filter'
+                      : `${tenantsUsageSummary.critical} Critical`}
+                  </Button>
+                ) : null}
+                {tenantsUsageSummary.nearLimit > 0 ? (
+                  <Button
+                    variant="link"
+                    isInline
+                    onClick={() => applyTenantsStatusFilter('near-limit')}
+                    aria-pressed={tenantsStatusFilter === 'near-limit'}
+                  >
+                    {tenantsStatusFilter === 'near-limit'
+                      ? 'Clear filter'
+                      : `${tenantsUsageSummary.nearLimit} Near limit`}
+                  </Button>
+                ) : null}
+              </div>
+            </Alert>
+          ) : null}
+
           <Toolbar
             id="provider-admin-quotas-tenants-toolbar"
             className="pf-m-toggle-group-container provider-admin-quotas__toolbar"
