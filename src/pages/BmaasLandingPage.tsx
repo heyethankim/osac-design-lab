@@ -149,7 +149,7 @@ const LANDING_TOPICS: TopicCard[] = [
     ],
     fixVersion: '0.6',
     authors: 'Ethan Kim',
-    updated: 'December 10, 2026',
+    updated: 'December 11, 2026',
     personas: ['Provider Admin', 'Tenant Admin'],
     designs: designsForTopic(TOPIC_QUOTA_MANAGEMENT),
   },
