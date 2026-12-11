@@ -33,6 +33,7 @@ import {
 } from '../catalog/viewMode'
 import {
   DESIGN_HUB_TOPIC_OPTIONS,
+  TOPIC_ADDON_OPERATORS,
   TOPIC_CATALOG_ITEM_CREATION,
   TOPIC_EXTERNAL_BILLING_ID,
   TOPIC_FULL_VS_MAX_WIDTH,
@@ -121,6 +122,17 @@ const LANDING_TOPICS: TopicCard[] = [
     updated: BMAAS_LANDING_LAST_UPDATED,
     personas: ['Tenant Admin'],
     designs: designsForTopic(TOPIC_MULTI_SERVICE_CATALOG),
+  },
+  {
+    id: TOPIC_ADDON_OPERATORS,
+    title: 'Add-on Operators',
+    description:
+      'Pre-install operators on cluster offerings, with Locked or Editable access for tenants at launch.',
+    status: 'In progress',
+    authors: 'Ethan Kim',
+    updated: BMAAS_LANDING_LAST_UPDATED,
+    personas: ['Tenant Admin'],
+    designs: designsForTopic(TOPIC_ADDON_OPERATORS),
   },
   {
     id: TOPIC_QUOTA_MANAGEMENT,

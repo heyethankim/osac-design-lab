@@ -18,6 +18,7 @@ import {
 } from '../shared/workspaceNavUrl'
 
 export const TOPIC_CATALOG_ITEM_CREATION = 'catalog-item-creation'
+export const TOPIC_ADDON_OPERATORS = 'addon-operators'
 export const TOPIC_FULL_VS_MAX_WIDTH = 'full-vs-max-width'
 export const TOPIC_NAVIGATION_STRUCTURE = NAVIGATION_STRUCTURE_TOPIC_ID
 export const TOPIC_SERVICE_ACCOUNTS = 'service-accounts'
@@ -128,6 +129,22 @@ export const DESIGN_HUB_TOPIC_OPTIONS: Record<string, readonly DesignHubOption[]
       }),
       isCurrent: (_p, s) =>
         designParamIs(s, WORKSPACE_DESIGN_VM_NO_SERVICE) || !s.get(WORKSPACE_DESIGN_PARAM),
+    },
+  ],
+  /** Create cluster catalog item → Add-on operators step (unique topic URL). */
+  [TOPIC_ADDON_OPERATORS]: [
+    {
+      key: 'create-cluster',
+      label: 'Create cluster catalog item',
+      to: buildProviderCreateCatalogItemPath({
+        design: WORKSPACE_DESIGN_VM_NO_SERVICE,
+        service: 'cluster',
+        step: 'addon-operators',
+        topic: TOPIC_ADDON_OPERATORS,
+      }),
+      isCurrent: (_p, s) =>
+        s.get('service')?.trim() === 'cluster' &&
+        (s.get('step')?.trim() === 'addon-operators' || !s.get('step')),
     },
   ],
   // Single design — no hub Design 1/2 tabs.

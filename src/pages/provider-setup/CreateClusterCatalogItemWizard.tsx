@@ -32,6 +32,7 @@ import { RhStandardGlobeAbstractIcon } from '@patternfly/react-icons/dist/esm/ic
 import { RhStandardOfficeIcon } from '@patternfly/react-icons/dist/esm/icons/rh-standard-office-icon'
 import { Table, Tbody, Td, Th, Thead, Tr } from '@patternfly/react-table'
 import { useEffect, useMemo, useState } from 'react'
+import { useWorkspaceWizardStepUrl } from '../../shared/useWorkspaceWizardStepUrl'
 import {
   DEFAULT_M360_RATE_CARD_ID,
   formatClusterTopologyMachineLineLabel,
@@ -177,6 +178,15 @@ type CreateClusterCatalogItemWizardProps = {
   onCreateCatalogItem: (payload: PublishedTemplatePayload) => void
 }
 
+/** Short step ids for `?step=` deep links (e.g. `addon-operators`). */
+export const CREATE_CLUSTER_CATALOG_STEPS = [
+  { id: 'general', label: 'General' },
+  { id: 'cluster-version', label: 'Cluster version' },
+  { id: 'node-topology', label: 'Node topology' },
+  { id: 'addon-operators', label: 'Add-on operators' },
+  { id: 'review', label: 'Review' },
+] as const
+
 function EditableFieldToggle({
   id,
   isChecked,
@@ -228,6 +238,12 @@ export function CreateClusterCatalogItemWizard({
   onClose,
   onCreateCatalogItem,
 }: CreateClusterCatalogItemWizardProps) {
+  const {
+    startIndex: wizardStartIndex,
+    onStepChange: syncWizardStep,
+    stepKey,
+  } = useWorkspaceWizardStepUrl(true, isOpen, CREATE_CLUSTER_CATALOG_STEPS)
+
   const [scope, setScope] = useState<ClusterScope>('global')
   const [tenantId, setTenantId] = useState('')
   const [name, setName] = useState(DEFAULT_CLUSTER_CATALOG_NAME)
@@ -437,13 +453,25 @@ export function CreateClusterCatalogItemWizard({
       className="catalog-wizard-page--create-vm"
     >
       <Wizard
+        key={`create-cluster-catalog-${stepKey}`}
         className="catalog-wizard-page__wizard create-vm-catalog-wizard"
         height="100%"
         isPlain
+        startIndex={wizardStartIndex}
         onClose={onClose}
+        onStepChange={
+          syncWizardStep
+            ? (_event, currentStep) => {
+                const stepId = String(currentStep?.id ?? '')
+                if (CREATE_CLUSTER_CATALOG_STEPS.some((step) => step.id === stepId)) {
+                  syncWizardStep(stepId)
+                }
+              }
+            : undefined
+        }
       >
         <WizardStep
-          id="create-cluster-catalog-step-details"
+          id="general"
           name="General"
           footer={{
             nextButtonText: 'Next',
@@ -616,7 +644,7 @@ export function CreateClusterCatalogItemWizard({
         </WizardStep>
 
         <WizardStep
-          id="create-cluster-catalog-step-version"
+          id="cluster-version"
           name="Cluster version"
           footer={{
             nextButtonText: 'Next',
@@ -769,7 +797,7 @@ export function CreateClusterCatalogItemWizard({
         </WizardStep>
 
         <WizardStep
-          id="create-cluster-catalog-step-topology"
+          id="node-topology"
           name="Node topology"
           footer={{
             nextButtonText: 'Next',
@@ -956,7 +984,7 @@ export function CreateClusterCatalogItemWizard({
         </WizardStep>
 
         <WizardStep
-          id="create-cluster-catalog-step-addon-operators"
+          id="addon-operators"
           name="Add-on operators"
           footer={{
             nextButtonText: 'Next',
@@ -998,14 +1026,14 @@ export function CreateClusterCatalogItemWizard({
                 onFilterQueryChange={setAddonOperatorFilterQuery}
                 category={addonOperatorCategory}
                 onCategoryChange={setAddonOperatorCategory}
-                clusterVersionStepId="create-cluster-catalog-step-version"
+                clusterVersionStepId="cluster-version"
               />
             </FormGroup>
           </Form>
         </WizardStep>
 
         <WizardStep
-          id="create-cluster-catalog-step-review"
+          id="review"
           name="Review"
           footer={{
             nextButtonText: 'Create',
