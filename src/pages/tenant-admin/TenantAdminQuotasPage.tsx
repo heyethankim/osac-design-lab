@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import {
   Alert,
   AlertActionCloseButton,
-  AlertActionLink,
   Badge,
   Button,
   Content,
@@ -869,36 +868,36 @@ export function TenantAdminQuotasPage({
             <Alert
               variant={limitsUsageSummary.critical > 0 ? 'danger' : 'warning'}
               isInline
-              title={
-                [
-                  limitsUsageSummary.critical > 0
-                    ? `${limitsUsageSummary.critical} Critical`
-                    : null,
-                  limitsUsageSummary.nearLimit > 0
-                    ? `${limitsUsageSummary.nearLimit} Near limit`
-                    : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')
-              }
+              title="Usage alerts"
               className="tenant-admin-quotas__usage-summary"
-              actionLinks={
-                <>
-                  {limitsUsageSummary.critical > 0 ? (
-                    <AlertActionLink onClick={() => applyLimitsStatusFilter('critical')}>
-                      {limitsStatusFilter === 'critical' ? 'Clear Critical' : 'Show Critical'}
-                    </AlertActionLink>
-                  ) : null}
-                  {limitsUsageSummary.nearLimit > 0 ? (
-                    <AlertActionLink onClick={() => applyLimitsStatusFilter('near-limit')}>
-                      {limitsStatusFilter === 'near-limit'
-                        ? 'Clear Near limit'
-                        : 'Show Near limit'}
-                    </AlertActionLink>
-                  ) : null}
-                </>
-              }
-            />
+            >
+              <div className="tenant-admin-quotas__usage-summary-actions">
+                {limitsUsageSummary.critical > 0 ? (
+                  <Button
+                    variant="link"
+                    isInline
+                    onClick={() => applyLimitsStatusFilter('critical')}
+                    aria-pressed={limitsStatusFilter === 'critical'}
+                  >
+                    {limitsStatusFilter === 'critical'
+                      ? 'Clear filter'
+                      : `${limitsUsageSummary.critical} Critical`}
+                  </Button>
+                ) : null}
+                {limitsUsageSummary.nearLimit > 0 ? (
+                  <Button
+                    variant="link"
+                    isInline
+                    onClick={() => applyLimitsStatusFilter('near-limit')}
+                    aria-pressed={limitsStatusFilter === 'near-limit'}
+                  >
+                    {limitsStatusFilter === 'near-limit'
+                      ? 'Clear filter'
+                      : `${limitsUsageSummary.nearLimit} Near limit`}
+                  </Button>
+                ) : null}
+              </div>
+            </Alert>
           ) : null}
 
           <Toolbar
