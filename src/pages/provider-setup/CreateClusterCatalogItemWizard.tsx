@@ -180,7 +180,7 @@ type CreateClusterCatalogItemWizardProps = {
 
 /** Short step ids for `?step=` deep links (e.g. `addon-operators`). */
 export const CREATE_CLUSTER_CATALOG_STEPS = [
-  { id: 'general', label: 'General' },
+  { id: 'details', label: 'Details' },
   { id: 'cluster-version', label: 'Cluster version' },
   { id: 'node-topology', label: 'Node topology' },
   { id: 'addon-operators', label: 'Add-on operators' },
@@ -471,8 +471,8 @@ export function CreateClusterCatalogItemWizard({
         }
       >
         <WizardStep
-          id="general"
-          name="General"
+          id="details"
+          name="Details"
           footer={{
             nextButtonText: 'Next',
             onClose,
@@ -1047,7 +1047,7 @@ export function CreateClusterCatalogItemWizard({
             </Content>
 
             <Title headingLevel="h3" size="md" className="create-vm-catalog-wizard__review-heading">
-              General
+              Details
             </Title>
             <DescriptionList isCompact className="create-vm-catalog-wizard__review-list">
               <ReviewRow

@@ -39,6 +39,9 @@ export const WORKSPACE_TOPIC_PARAM = 'topic'
 /** Landing query key to soft-highlight a topic card after “Back to home”. */
 export const LANDING_FOCUS_TOPIC_PARAM = 'focus'
 
+/** Landing query key for shareable topic search (`/?q=addon`). */
+export const LANDING_SEARCH_PARAM = 'q'
+
 export const WORKSPACE_ACTION_CREATE_CATALOG_ITEM = 'create-catalog-item'
 export const WORKSPACE_ACTION_REGISTER_TENANT = 'register-tenant'
 export const WORKSPACE_ACTION_CREATE_SERVICE_ACCOUNT = 'create-service-account'
@@ -150,6 +153,20 @@ export function getWorkspaceTopicParam(searchParams: URLSearchParams): string | 
 export function getLandingFocusTopicParam(searchParams: URLSearchParams): string | null {
   const value = searchParams.get(LANDING_FOCUS_TOPIC_PARAM)?.trim()
   return value || null
+}
+
+export function getLandingSearchParam(searchParams: URLSearchParams): string {
+  return searchParams.get(LANDING_SEARCH_PARAM) ?? ''
+}
+
+/** Build a shareable landing URL for a topic search query. */
+export function buildLandingSearchPath(query?: string | null): string {
+  const trimmed = query?.trim()
+  if (!trimmed) {
+    return '/'
+  }
+  const params = new URLSearchParams({ [LANDING_SEARCH_PARAM]: trimmed })
+  return `/?${params.toString()}`
 }
 
 /** Append design-hub flag (and optional topic) so prototype chrome + return focus work. */

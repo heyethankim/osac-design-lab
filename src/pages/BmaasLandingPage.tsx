@@ -52,7 +52,9 @@ import {
 } from '../shared/workspaceNavUrl'
 import {
   getLandingFocusTopicParam,
+  getLandingSearchParam,
   LANDING_FOCUS_TOPIC_PARAM,
+  LANDING_SEARCH_PARAM,
 } from '../shared/workspaceNavUrl'
 import redHatHatLogoUrl from '../assets/Logo-RedHat-Hat-Color-RGB.svg?url'
 
@@ -528,8 +530,8 @@ function TopicListRow({
 export function BmaasLandingPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const focusTopicFromUrl = getLandingFocusTopicParam(searchParams)
+  const searchValue = getLandingSearchParam(searchParams)
   const [focusedTopicId, setFocusedTopicId] = useState<string | null>(focusTopicFromUrl)
-  const [searchValue, setSearchValue] = useState('')
   const [viewMode, setViewMode] = useState<ViewMode>(() => getLandingViewMode())
 
   const filteredTopics = useMemo(
@@ -544,6 +546,21 @@ export function BmaasLandingPage() {
     status,
     topics: filteredTopics.filter((topic) => topic.status === status),
   })).filter((section) => section.topics.length > 0)
+
+  const setSearchValue = (value: string) => {
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        if (!value) {
+          next.delete(LANDING_SEARCH_PARAM)
+        } else {
+          next.set(LANDING_SEARCH_PARAM, value)
+        }
+        return next
+      },
+      { replace: true },
+    )
+  }
 
   const handleViewModeChange = (nextViewMode: ViewMode) => {
     setViewMode(nextViewMode)
