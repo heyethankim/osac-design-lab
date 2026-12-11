@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import {
   Alert,
   AlertActionCloseButton,
+  AlertActionLink,
   Badge,
   Button,
   Content,
@@ -390,6 +391,23 @@ export function TenantAdminQuotasPage({
       }
     })
   }, [tenantLimits, tenantUsed])
+
+  const limitsUsageSummary = useMemo(() => {
+    let critical = 0
+    let nearLimit = 0
+    for (const row of limitRows) {
+      if (row.state === 'danger' || row.state === 'over-limit') {
+        critical += 1
+      } else if (row.state === 'warning') {
+        nearLimit += 1
+      }
+    }
+    return { critical, nearLimit }
+  }, [limitRows])
+
+  const applyLimitsStatusFilter = (next: StatusFilter) => {
+    setLimitsStatusFilter((current) => (current === next ? 'all' : next))
+  }
 
   const filteredLimitRows = useMemo(() => {
     const query = limitsSearch.trim().toLowerCase()
@@ -847,6 +865,42 @@ export function TenantAdminQuotasPage({
 
       {activeTab === 'limits' ? (
         <div className="tenant-admin-quotas__limits">
+          {limitsUsageSummary.critical > 0 || limitsUsageSummary.nearLimit > 0 ? (
+            <Alert
+              variant={limitsUsageSummary.critical > 0 ? 'danger' : 'warning'}
+              isInline
+              title={
+                [
+                  limitsUsageSummary.critical > 0
+                    ? `${limitsUsageSummary.critical} Critical`
+                    : null,
+                  limitsUsageSummary.nearLimit > 0
+                    ? `${limitsUsageSummary.nearLimit} Near limit`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+              }
+              className="tenant-admin-quotas__usage-summary"
+              actionLinks={
+                <>
+                  {limitsUsageSummary.critical > 0 ? (
+                    <AlertActionLink onClick={() => applyLimitsStatusFilter('critical')}>
+                      {limitsStatusFilter === 'critical' ? 'Clear Critical' : 'Show Critical'}
+                    </AlertActionLink>
+                  ) : null}
+                  {limitsUsageSummary.nearLimit > 0 ? (
+                    <AlertActionLink onClick={() => applyLimitsStatusFilter('near-limit')}>
+                      {limitsStatusFilter === 'near-limit'
+                        ? 'Clear Near limit'
+                        : 'Show Near limit'}
+                    </AlertActionLink>
+                  ) : null}
+                </>
+              }
+            />
+          ) : null}
+
           <Toolbar
             id="tenant-admin-quotas-limits-toolbar"
             className="pf-m-toggle-group-container provider-admin-quotas__toolbar"

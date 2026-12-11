@@ -638,6 +638,19 @@
   margin-block-end: var(--pf-t--global--spacer--md);
 }
 
+.tenant-admin-quotas__usage-summary.pf-v6-c-alert {
+  --pf-v6-c-alert--PaddingBlockStart: var(--pf-t--global--spacer--sm);
+  --pf-v6-c-alert--PaddingBlockEnd: var(--pf-t--global--spacer--sm);
+  --pf-v6-c-alert--PaddingInlineStart: var(--pf-t--global--spacer--md);
+  --pf-v6-c-alert--PaddingInlineEnd: var(--pf-t--global--spacer--md);
+  --pf-v6-c-alert__action-group--PaddingBlockStart: var(--pf-t--global--spacer--xs);
+  margin-block-end: var(--pf-t--global--spacer--md);
+}
+
+.tenant-admin-quotas__usage-summary .pf-v6-c-alert__title {
+  font-size: var(--pf-t--global--font--size--body--default);
+}
+
 .tenant-admin-quotas__inline-form {
   max-width: 12rem;
 }
