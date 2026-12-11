@@ -1,3 +1,4 @@
+import { Label } from '@patternfly/react-core'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { getDesignHubTopicOptions } from '../designHub/topics'
 import {
@@ -45,9 +46,42 @@ export function DesignHubBackBanner() {
                 'bmaas-design-hub-banner__design',
                 isCurrent ? 'bmaas-design-hub-banner__design--current' : null,
                 !isAvailable ? 'bmaas-design-hub-banner__design--unavailable' : null,
+                option.approved ? 'bmaas-design-hub-banner__design--approved' : null,
               ]
                 .filter(Boolean)
                 .join(' ')
+              const ariaSuffix = [
+                isCurrent ? 'current' : null,
+                option.fixVersion ? `fix version ${option.fixVersion}` : null,
+                option.approved ? 'Approved' : null,
+              ]
+                .filter(Boolean)
+                .join(', ')
+              const ariaLabel = `${option.label}${ariaSuffix ? ` (${ariaSuffix})` : ''}`
+              const content = (
+                <>
+                  <span>{option.label}</span>
+                  {option.fixVersion ? (
+                    <Label
+                      variant="outline"
+                      color="grey"
+                      isCompact
+                      className="bmaas-design-hub-banner__fix-version"
+                    >
+                      {option.fixVersion}
+                    </Label>
+                  ) : null}
+                  {option.approved ? (
+                    <Label
+                      color="green"
+                      isCompact
+                      className="bmaas-design-hub-banner__approved"
+                    >
+                      Approved
+                    </Label>
+                  ) : null}
+                </>
+              )
 
               if (option.to) {
                 return (
@@ -56,9 +90,9 @@ export function DesignHubBackBanner() {
                     to={option.to}
                     className={className}
                     aria-current={isCurrent ? 'page' : undefined}
-                    aria-label={`${option.label}${isCurrent ? ' (current)' : ''}`}
+                    aria-label={ariaLabel}
                   >
-                    {option.label}
+                    {content}
                   </Link>
                 )
               }
@@ -72,9 +106,9 @@ export function DesignHubBackBanner() {
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-current={isCurrent ? 'page' : undefined}
-                    aria-label={`${option.label}${isCurrent ? ' (current)' : ''}`}
+                    aria-label={ariaLabel}
                   >
-                    {option.label}
+                    {content}
                   </a>
                 )
               }
@@ -86,7 +120,7 @@ export function DesignHubBackBanner() {
                   aria-disabled="true"
                   title="Not available yet"
                 >
-                  {option.label}
+                  {content}
                 </span>
               )
             })}

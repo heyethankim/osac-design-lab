@@ -45,12 +45,7 @@ import {
   TOPIC_TENANT_CONTEXT_SWITCHER,
 } from '../designHub/topics'
 import {
-  buildProviderCreateCatalogItemPath,
   buildProviderTenantContextSwitcherPath,
-  WORKSPACE_DESIGN_MULTI_SERVICE,
-  WORKSPACE_DESIGN_VM_NO_SERVICE,
-} from '../shared/workspaceNavUrl'
-import {
   getLandingFocusTopicParam,
   getLandingSearchParam,
   LANDING_FOCUS_TOPIC_PARAM,
@@ -80,6 +75,8 @@ type DesignOption = {
   label: string
   to?: string
   href?: string
+  approved?: boolean
+  fixVersion?: string
 }
 
 function designsForTopic(topicId: string): DesignOption[] {
@@ -88,6 +85,8 @@ function designsForTopic(topicId: string): DesignOption[] {
     label: design.label,
     to: design.to,
     href: design.href,
+    approved: design.approved,
+    fixVersion: design.fixVersion,
   }))
 }
 
@@ -184,7 +183,6 @@ const LANDING_TOPICS: TopicCard[] = [
         href: 'https://redhat.atlassian.net/browse/OSAC-6161',
       },
     ],
-    fixVersion: '0.4',
     authors: 'Ethan Kim',
     updated: BMAAS_LANDING_LAST_UPDATED,
     personas: ['Provider Admin'],
@@ -230,24 +228,7 @@ const LANDING_TOPICS: TopicCard[] = [
     authors: 'Ethan Kim',
     updated: BMAAS_LANDING_LAST_UPDATED,
     personas: ['Provider Admin'],
-    designs: [
-      {
-        id: 'bmaas-landing-design-catalog-item-creation-1',
-        label: 'Design 1',
-        to: buildProviderCreateCatalogItemPath({
-          design: WORKSPACE_DESIGN_MULTI_SERVICE,
-          topic: TOPIC_CATALOG_ITEM_CREATION,
-        }),
-      },
-      {
-        id: 'bmaas-landing-design-catalog-item-creation-2',
-        label: 'Design 2',
-        to: buildProviderCreateCatalogItemPath({
-          design: WORKSPACE_DESIGN_VM_NO_SERVICE,
-          topic: TOPIC_CATALOG_ITEM_CREATION,
-        }),
-      },
-    ],
+    designs: designsForTopic(TOPIC_CATALOG_ITEM_CREATION),
   },
   {
     id: TOPIC_TENANT_CONTEXT_SWITCHER,
@@ -255,14 +236,14 @@ const LANDING_TOPICS: TopicCard[] = [
     description:
       'Stay in Provider Admin for the catalog and platform, or switch into a tenant context to provision Compute, Projects, and Networking.',
     status: 'In progress',
-    fixVersion: '0.4',
+    fixVersion: '0.6 or later',
     authors: 'Ethan Kim',
     updated: BMAAS_LANDING_LAST_UPDATED,
     personas: ['Provider Admin', 'Tenant Admin'],
     designs: [
       {
         id: 'bmaas-landing-design-tenant-context-switcher',
-        label: 'Design',
+        label: 'Prototype',
         to: buildProviderTenantContextSwitcherPath({
           topic: TOPIC_TENANT_CONTEXT_SWITCHER,
           design: '2',
@@ -274,7 +255,7 @@ const LANDING_TOPICS: TopicCard[] = [
     id: TOPIC_FULL_VS_MAX_WIDTH,
     title: 'Full width vs. Max width',
     description:
-      'Compare wizard content width: Design 1 uses the previous full width; Design 2 uses the new max/min width.',
+      'Compare wizard content width: previous full width versus the new max/min width.',
     status: 'Done',
     isGoldPattern: true,
     fixVersion: '0.4',
@@ -297,6 +278,10 @@ function topicSearchHaystack(topic: TopicCard): string {
     topic.isGoldPattern ? 'golden pattern' : '',
     ...topic.personas,
     ...topic.designs.map((design) => design.label),
+    ...topic.designs
+      .map((design) => (design.fixVersion ? `fix version ${design.fixVersion}` : ''))
+      .filter(Boolean),
+    ...topic.designs.filter((design) => design.approved).map(() => 'approved'),
   ]
     .filter(Boolean)
     .join(' ')
@@ -319,39 +304,71 @@ function topicMatchesQuery(topic: TopicCard, query: string): boolean {
 function DesignLinks({ title, designs }: { title: string; designs: DesignOption[] }) {
   return (
     <ul className="bmaas-landing-topic-card__links">
-      {designs.map((design) => (
-        <li key={design.id}>
-          {design.to ? (
-            <RouterButton
-              variant="link"
-              isInline
-              to={design.to}
-              icon={<BlueprintIcon />}
-              aria-label={`${title}: ${design.label}`}
-            >
-              {design.label}
-            </RouterButton>
-          ) : design.href ? (
-            <Button
-              variant="link"
-              component="a"
-              isInline
-              href={design.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              icon={<BlueprintIcon />}
-              aria-label={`${title}: ${design.label}`}
-            >
-              {design.label}
-            </Button>
-          ) : (
-            <span className="bmaas-landing-topic-card__link-muted">
-              <BlueprintIcon aria-hidden />
-              {design.label}
-            </span>
-          )}
-        </li>
-      ))}
+      {designs.map((design) => {
+        const approvedLabel = design.approved ? (
+          <Label color="green" isCompact>
+            Approved
+          </Label>
+        ) : null
+        const fixVersionLabel = design.fixVersion ? (
+          <Label variant="outline" color="grey" isCompact>
+            {design.fixVersion}
+          </Label>
+        ) : null
+        const ariaLabel = [
+          `${title}: ${design.label}`,
+          design.fixVersion ? `fix version ${design.fixVersion}` : null,
+          design.approved ? 'Approved' : null,
+        ]
+          .filter(Boolean)
+          .join(', ')
+
+        return (
+          <li key={design.id}>
+            {design.to ? (
+              <>
+                <RouterButton
+                  variant="link"
+                  isInline
+                  to={design.to}
+                  icon={<BlueprintIcon />}
+                  aria-label={ariaLabel}
+                >
+                  {design.label}
+                </RouterButton>
+                {fixVersionLabel}
+                {approvedLabel}
+              </>
+            ) : design.href ? (
+              <>
+                <Button
+                  variant="link"
+                  component="a"
+                  isInline
+                  href={design.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  icon={<BlueprintIcon />}
+                  aria-label={ariaLabel}
+                >
+                  {design.label}
+                </Button>
+                {fixVersionLabel}
+                {approvedLabel}
+              </>
+            ) : (
+              <>
+                <span className="bmaas-landing-topic-card__link-muted">
+                  <BlueprintIcon aria-hidden />
+                  {design.label}
+                </span>
+                {fixVersionLabel}
+                {approvedLabel}
+              </>
+            )}
+          </li>
+        )
+      })}
     </ul>
   )
 }

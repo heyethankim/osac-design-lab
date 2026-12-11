@@ -33,6 +33,10 @@ export type DesignHubOption = {
   label: string
   to?: string
   href?: string
+  /** Stakeholder-approved alternative for this topic. */
+  approved?: boolean
+  /** Per-design fix version when alternatives ship on different trains. */
+  fixVersion?: string
   isCurrent: (pathname: string, searchParams: URLSearchParams) => boolean
 }
 
@@ -49,37 +53,38 @@ export const DESIGN_HUB_TOPIC_OPTIONS: Record<string, readonly DesignHubOption[]
   [TOPIC_MULTI_SERVICE_CATALOG]: [
     {
       key: '1',
-      label: 'Design 1',
+      label: 'Service filters',
       to: buildTenantAdminCatalogPath({ topic: TOPIC_MULTI_SERVICE_CATALOG, design: '1' }),
       isCurrent: (_p, s) => designParamIs(s, '1') || !s.get(WORKSPACE_DESIGN_PARAM),
     },
     {
       key: '2',
-      label: 'Design 2',
+      label: 'Service tabs',
+      approved: true,
       to: buildTenantAdminCatalogPath({ topic: TOPIC_MULTI_SERVICE_CATALOG, design: '2' }),
       isCurrent: (_p, s) => designParamIs(s, '2'),
     },
   ],
   [TOPIC_EXTERNAL_BILLING_ID]: [
     {
-      key: '1',
-      label: 'Design 1',
-      to: buildProviderOrganizationsPath({
-        topic: TOPIC_EXTERNAL_BILLING_ID,
-        design: '1',
-        action: WORKSPACE_ACTION_REGISTER_TENANT,
-      }),
-      isCurrent: (_p, s) => designParamIs(s, '1') || !s.get(WORKSPACE_DESIGN_PARAM),
-    },
-    {
       key: '2',
-      label: 'Design 2',
+      label: '0.4',
       to: buildProviderOrganizationsPath({
         topic: TOPIC_EXTERNAL_BILLING_ID,
         design: '2',
         action: WORKSPACE_ACTION_REGISTER_TENANT,
       }),
       isCurrent: (_p, s) => designParamIs(s, '2'),
+    },
+    {
+      key: '1',
+      label: '0.6',
+      to: buildProviderOrganizationsPath({
+        topic: TOPIC_EXTERNAL_BILLING_ID,
+        design: '1',
+        action: WORKSPACE_ACTION_REGISTER_TENANT,
+      }),
+      isCurrent: (_p, s) => designParamIs(s, '1') || !s.get(WORKSPACE_DESIGN_PARAM),
     },
   ],
   [TOPIC_SERVICE_ACCOUNTS]: [
@@ -92,6 +97,7 @@ export const DESIGN_HUB_TOPIC_OPTIONS: Record<string, readonly DesignHubOption[]
     {
       key: '2',
       label: 'Design 2',
+      approved: true,
       to: buildTenantAdminServiceAccountsPath({ topic: TOPIC_SERVICE_ACCOUNTS, design: '2' }),
       isCurrent: (_p, s) => designParamIs(s, '2'),
     },
@@ -99,14 +105,15 @@ export const DESIGN_HUB_TOPIC_OPTIONS: Record<string, readonly DesignHubOption[]
   [TOPIC_NAVIGATION_STRUCTURE]: [
     {
       key: '1',
-      label: 'Design 1',
+      label: 'Original',
       to: buildNavigationStructurePath(TOPIC_NAVIGATION_STRUCTURE, { design: '1' }),
       isCurrent: (_p, s) => designParamIs(s, '1') || !s.get(WORKSPACE_DESIGN_PARAM),
     },
     {
       key: '2',
-      label: 'Design 2',
+      label: 'Reorganized',
       to: buildNavigationStructurePath(TOPIC_NAVIGATION_STRUCTURE, { design: '2' }),
+      approved: true,
       isCurrent: (_p, s) => designParamIs(s, '2'),
     },
   ],
@@ -123,6 +130,7 @@ export const DESIGN_HUB_TOPIC_OPTIONS: Record<string, readonly DesignHubOption[]
     {
       key: '2',
       label: 'Design 2',
+      approved: true,
       to: buildProviderCreateCatalogItemPath({
         design: WORKSPACE_DESIGN_VM_NO_SERVICE,
         topic: TOPIC_CATALOG_ITEM_CREATION,
@@ -207,7 +215,7 @@ export const DESIGN_HUB_TOPIC_OPTIONS: Record<string, readonly DesignHubOption[]
   [TOPIC_FULL_VS_MAX_WIDTH]: [
     {
       key: '1',
-      label: 'Design 1',
+      label: 'Full width',
       to: buildProviderCreateCatalogItemPath({
         width: WORKSPACE_WIDTH_FULL,
         service: 'baremetal',
@@ -218,7 +226,8 @@ export const DESIGN_HUB_TOPIC_OPTIONS: Record<string, readonly DesignHubOption[]
     },
     {
       key: '2',
-      label: 'Design 2',
+      label: 'Max width',
+      approved: true,
       to: buildProviderCreateCatalogItemPath({
         width: WORKSPACE_WIDTH_MAX,
         service: 'baremetal',
