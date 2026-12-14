@@ -57,7 +57,7 @@ import { NETWORK_INVENTORY_CREATE_REVIEW_STEP } from '../../networking/networkIn
 const PROJECT_OPTIONS = listNotificationProjectOptions()
 
 const CREATE_NOTIFICATION_STEPS_WITH_SCOPE = [
-  { id: 'general', label: 'General' },
+  { id: 'general', label: 'Details' },
   { id: 'events', label: 'Events' },
   { id: 'scope', label: 'Scope' },
   NETWORK_INVENTORY_CREATE_REVIEW_STEP,
@@ -65,7 +65,7 @@ const CREATE_NOTIFICATION_STEPS_WITH_SCOPE = [
 
 /** Provider Admin v1 has a single platform scope — skip the chooser step. */
 const CREATE_NOTIFICATION_STEPS_PROVIDER = [
-  { id: 'general', label: 'General' },
+  { id: 'general', label: 'Details' },
   { id: 'events', label: 'Events' },
   NETWORK_INVENTORY_CREATE_REVIEW_STEP,
 ] as const

@@ -462,7 +462,7 @@ export function CreateVmCatalogItemWizard({
       >
         <WizardStep
           id="create-vm-catalog-step-details"
-          name="General"
+          name="Details"
           footer={{
             nextButtonText: 'Next',
             onClose,
@@ -708,7 +708,7 @@ export function CreateVmCatalogItemWizard({
             </Content>
 
             <Title headingLevel="h3" size="md" className="create-vm-catalog-wizard__review-heading">
-              General
+              Details
             </Title>
             <DescriptionList isCompact className="create-vm-catalog-wizard__review-list">
               <ReviewRow
