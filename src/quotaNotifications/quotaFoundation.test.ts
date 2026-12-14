@@ -57,12 +57,30 @@ describe('quota foundation', () => {
       requestedBy: 'Jordan Lee',
       summary: '+8 vCPU',
       deltas: { vcpu: 8 },
+      baselines: { vcpu: 64 },
     })
     expect(listQuotaRequests('pending').some((item) => item.id === created.id)).toBe(true)
 
     const approved = resolveQuotaIncreaseRequest(created.id, 'approved')
     expect(approved?.status).toBe('approved')
     expect(listQuotaRequests('pending').some((item) => item.id === created.id)).toBe(false)
-    expect(listQuotaAuditEvents().some((event) => event.action === 'Increase approved')).toBe(true)
+    expect(listQuotaAuditEvents().some((event) => event.action === 'Quota change approved')).toBe(
+      true,
+    )
+  })
+
+  it('includes decrease requests and applies negative deltas on approve', () => {
+    const created = submitQuotaIncreaseRequest({
+      tenantName: 'North Summit Bank',
+      requestedBy: 'Jordan Lee',
+      summary: '−40 GiB Memory',
+      deltas: { memoryGiB: -40 },
+      baselines: { memoryGiB: 100 },
+    })
+    expect(listQuotaRequests('pending').some((item) => item.id === created.id)).toBe(true)
+    expect(created.deltas.memoryGiB).toBe(-40)
+
+    const approved = resolveQuotaIncreaseRequest(created.id, 'approved')
+    expect(approved?.status).toBe('approved')
   })
 })

@@ -266,6 +266,17 @@ export function formatQuotaLimitValue(value: number, unit: string): string {
   return `${value} ${unit}`
 }
 
+/** Always renders a numeric quantity (including 0) — for deltas and resulting limits. */
+export function formatQuotaQuantity(value: number, unit: string): string {
+  return `${value} ${unit}`
+}
+
+/** Signed delta for quota change requests (+20 cores / −40 GiB). */
+export function formatSignedQuotaDelta(delta: number, unit: string): string {
+  const quantity = formatQuotaQuantity(Math.abs(delta), unit)
+  return delta < 0 ? `−${quantity}` : `+${quantity}`
+}
+
 export function getQuotaDimension(id: QuotaDimensionId): QuotaDimension {
   const match = QUOTA_DIMENSIONS.find((dimension) => dimension.id === id)
   if (!match) {

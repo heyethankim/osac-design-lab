@@ -17,9 +17,12 @@ import {
   PROJECT_QUOTA_ROWS,
   QUOTA_DIMENSION_IDS,
   QUOTA_PROFILES,
+  TENANT_QUOTA_ALLOCATIONS,
   TENANT_VIEW_LIMITS,
   TENANT_VIEW_USED,
   createEmptyQuotaLimits,
+  formatQuotaQuantity,
+  formatSignedQuotaDelta,
   getQuotaDimension,
   remainingQuota,
   type FlavorOption,
@@ -32,6 +35,7 @@ import {
 
 export type QuotaRequestStatus = 'pending' | 'approved' | 'denied'
 
+/** Quota change request (increase or decrease). Name kept for storage compatibility. */
 export type QuotaIncreaseRequest = {
   id: string
   tenantName: string
@@ -39,7 +43,10 @@ export type QuotaIncreaseRequest = {
   requestedBy: string
   /** Human-readable summary for tables. */
   summary: string
+  /** Signed deltas — positive = increase, negative = decrease. */
   deltas: Partial<QuotaLimits>
+  /** Snapshot of the tenant limit(s) at request time for before/after review. */
+  baselines?: Partial<QuotaLimits>
   status: QuotaRequestStatus
   createdAt: string
   resolvedAt?: string
@@ -63,7 +70,7 @@ export type QuotaFitFailure = {
 }
 
 const PROJECTS_KEY = 'osac.quota.projects.v2'
-const REQUESTS_KEY = 'osac.quota.requests.v4'
+const REQUESTS_KEY = 'osac.quota.requests.v5'
 const AUDIT_KEY = 'osac.quota.audit.v1'
 const TENANT_LIMITS_KEY = 'osac.quota.tenantLimits.v2'
 const PROFILES_KEY = 'osac.quota.profiles.v1'
@@ -77,10 +84,21 @@ const DEMO_REQUESTS: QuotaIncreaseRequest[] = [
     id: 'req-vcpu',
     tenantName: 'North Summit Bank',
     requestedBy: 'Jordan Lee (Tenant Admin)',
-    summary: '+16 cores vCPUs',
-    deltas: { vcpu: 16 },
+    summary: '+20 cores vCPUs',
+    deltas: { vcpu: 20 },
+    baselines: { vcpu: 50 },
     status: 'pending',
     createdAt: '2026-12-02T14:10:00Z',
+  },
+  {
+    id: 'req-memory-decrease',
+    tenantName: 'North Summit Bank',
+    requestedBy: 'Jordan Lee (Tenant Admin)',
+    summary: '−40 GiB Memory',
+    deltas: { memoryGiB: -40 },
+    baselines: { memoryGiB: 100 },
+    status: 'pending',
+    createdAt: '2026-12-02T14:00:00Z',
   },
   {
     id: 'req-gpu-h100',
@@ -88,6 +106,7 @@ const DEMO_REQUESTS: QuotaIncreaseRequest[] = [
     requestedBy: 'Jordan Lee (Tenant Admin)',
     summary: '+2 GPUs GPU (H100)',
     deltas: { gpuH100: 2 },
+    baselines: { gpuH100: 2 },
     status: 'pending',
     createdAt: '2026-12-02T13:40:00Z',
   },
@@ -97,6 +116,7 @@ const DEMO_REQUESTS: QuotaIncreaseRequest[] = [
     requestedBy: 'Sam Ortiz (Tenant Admin)',
     summary: '+64 GiB Memory',
     deltas: { memoryGiB: 64 },
+    baselines: { memoryGiB: 64 },
     status: 'pending',
     createdAt: '2026-12-01T19:40:00Z',
   },
@@ -106,6 +126,7 @@ const DEMO_REQUESTS: QuotaIncreaseRequest[] = [
     requestedBy: 'Jordan Lee (Tenant Admin)',
     summary: '+5 IPs Public IPs',
     deltas: { publicIps: 5 },
+    baselines: { publicIps: 16 },
     status: 'approved',
     createdAt: '2026-11-28T11:00:00Z',
     resolvedAt: '2026-11-28T15:20:00Z',
@@ -376,17 +397,77 @@ export function listQuotaRequests(status?: QuotaRequestStatus): QuotaIncreaseReq
   return status ? sorted.filter((item) => item.status === status) : sorted
 }
 
-/** Primary (single) resource on an increase request. */
+/** Primary (single) resource on a quota change request (increase or decrease). */
 export function getQuotaRequestResource(
   request: QuotaIncreaseRequest,
 ): { dimensionId: QuotaDimensionId; amount: number } | null {
   for (const dimensionId of QUOTA_DIMENSION_IDS) {
     const amount = request.deltas[dimensionId]
-    if (typeof amount === 'number' && amount > 0) {
+    if (typeof amount === 'number' && amount !== 0) {
       return { dimensionId, amount }
     }
   }
   return null
+}
+
+/** Current limit for a request dimension (snapshot, then live tenant allocation). */
+export function getQuotaRequestBaseline(
+  request: QuotaIncreaseRequest,
+  dimensionId: QuotaDimensionId,
+): number {
+  const fromRequest = request.baselines?.[dimensionId]
+  if (typeof fromRequest === 'number') {
+    return fromRequest
+  }
+  const allocation = TENANT_QUOTA_ALLOCATIONS.find(
+    (tenant) => tenant.tenantName === request.tenantName,
+  )
+  if (allocation) {
+    return allocation.limits[dimensionId]
+  }
+  return getTenantQuotaLimits()[dimensionId]
+}
+
+export type QuotaRequestChangeView = {
+  dimensionId: QuotaDimensionId
+  delta: number
+  current: number
+  resulting: number
+  unit: string
+  currentLabel: string
+  deltaLabel: string
+  resultingLabel: string
+  /** e.g. "50 cores → 70 cores (+20 cores)" */
+  beforeAfterLabel: string
+  /** e.g. "Current: 50 cores · Request: +20 cores → 70 cores" */
+  tableLabel: string
+}
+
+export function getQuotaRequestChangeView(
+  request: QuotaIncreaseRequest,
+): QuotaRequestChangeView | null {
+  const resource = getQuotaRequestResource(request)
+  if (!resource) {
+    return null
+  }
+  const dimension = getQuotaDimension(resource.dimensionId)
+  const current = getQuotaRequestBaseline(request, resource.dimensionId)
+  const resulting = Math.max(0, current + resource.amount)
+  const currentLabel = formatQuotaQuantity(current, dimension.unit)
+  const deltaLabel = formatSignedQuotaDelta(resource.amount, dimension.unit)
+  const resultingLabel = formatQuotaQuantity(resulting, dimension.unit)
+  return {
+    dimensionId: resource.dimensionId,
+    delta: resource.amount,
+    current,
+    resulting,
+    unit: dimension.unit,
+    currentLabel,
+    deltaLabel,
+    resultingLabel,
+    beforeAfterLabel: `${currentLabel} → ${resultingLabel} (${deltaLabel})`,
+    tableLabel: `Current: ${currentLabel} · Request: ${deltaLabel} → ${resultingLabel}`,
+  }
 }
 
 export function requestStatusLabel(status: QuotaRequestStatus): string {
@@ -641,6 +722,7 @@ export function submitQuotaIncreaseRequest(input: {
   requestedBy: string
   summary: string
   deltas: Partial<QuotaLimits>
+  baselines?: Partial<QuotaLimits>
 }): QuotaIncreaseRequest {
   const next: QuotaIncreaseRequest = {
     id: `req-${crypto.randomUUID().slice(0, 8)}`,
@@ -649,12 +731,13 @@ export function submitQuotaIncreaseRequest(input: {
     requestedBy: input.requestedBy,
     summary: input.summary,
     deltas: input.deltas,
+    baselines: input.baselines,
     status: 'pending',
     createdAt: new Date().toISOString(),
   }
   writeJson(REQUESTS_KEY, [next, ...listQuotaRequests()])
   appendAudit(
-    'Increase requested',
+    'Quota change requested',
     `${input.tenantName}${input.projectName ? ` / ${input.projectName}` : ''}: ${input.summary}`,
     input.requestedBy,
   )
@@ -690,15 +773,15 @@ export function resolveQuotaIncreaseRequest(
     const limits = { ...getTenantQuotaLimits() }
     for (const dimension of QUOTA_DIMENSION_IDS) {
       const bump = current.deltas[dimension] ?? 0
-      if (bump > 0) {
-        limits[dimension] += bump
+      if (bump !== 0) {
+        limits[dimension] = Math.max(0, limits[dimension] + bump)
       }
     }
     writeJson(TENANT_LIMITS_KEY, limits)
   }
 
   appendAudit(
-    decision === 'approved' ? 'Increase approved' : 'Increase denied',
+    decision === 'approved' ? 'Quota change approved' : 'Quota change denied',
     `${current.tenantName}: ${current.summary}`,
     actor,
   )

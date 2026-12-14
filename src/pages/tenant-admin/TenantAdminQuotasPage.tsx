@@ -55,6 +55,8 @@ import { TenantAdminWorkspacePageHeader } from '../../components/tenant-admin/Te
 import {
   DEFAULTS_TABLE_DIMENSION_IDS,
   formatQuotaLimitValue,
+  formatQuotaQuantity,
+  formatSignedQuotaDelta,
   getQuotaDimension,
   getQuotaDomain,
   type QuotaDimension,
@@ -64,6 +66,7 @@ import {
 } from '../../quotaNotifications/demoData'
 import {
   buildProjectQuotaTreeRows,
+  getQuotaRequestChangeView,
   getQuotaRequestResource,
   getTenantQuotaLimits,
   getTenantQuotaUsed,
@@ -342,7 +345,8 @@ export function TenantAdminQuotasPage({
   const requestRows = useMemo(() => {
     return tenantRequests.flatMap((request) => {
       const resource = getQuotaRequestResource(request)
-      if (!resource) {
+      const change = getQuotaRequestChangeView(request)
+      if (!resource || !change) {
         return []
       }
       const dimension = getQuotaDimension(resource.dimensionId)
@@ -351,6 +355,7 @@ export function TenantAdminQuotasPage({
           request,
           dimensionId: resource.dimensionId,
           amount: resource.amount,
+          change,
           dimension,
           service: getQuotaDomain(dimension.domainId).label,
         },
@@ -708,7 +713,10 @@ export function TenantAdminQuotasPage({
   const modalDimension = getQuotaDimension(modalDimensionId)
   const modalCurrentTenantLimit = tenantLimits[modalDimensionId]
   const modalRequestedNewLimit =
-    modalValue > 0 ? modalCurrentTenantLimit + modalValue : null
+    modalValue !== 0
+      ? Math.max(0, modalCurrentTenantLimit + modalValue)
+      : null
+  const modalAdjustmentMin = -modalCurrentTenantLimit
   const modalParentLimit = selectedProject
     ? maxAssignableProjectLimit(selectedProject.id, modalDimensionId)
     : 0
@@ -766,15 +774,21 @@ export function TenantAdminQuotasPage({
   }
 
   const handleSubmitRequest = () => {
-    if (modalValue <= 0) {
+    if (modalValue === 0) {
+      return
+    }
+    const nextLimit = Math.max(0, modalCurrentTenantLimit + modalValue)
+    const delta = nextLimit - modalCurrentTenantLimit
+    if (delta === 0) {
       return
     }
     const dimension = getQuotaDimension(modalDimensionId)
     submitQuotaIncreaseRequest({
       tenantName: TENANT_NAME,
       requestedBy: 'Jordan Lee (Tenant Admin)',
-      summary: `+${formatQuotaLimitValue(modalValue, dimension.unit)} ${dimension.label}`,
-      deltas: { [modalDimensionId]: modalValue },
+      summary: `${formatSignedQuotaDelta(delta, dimension.unit)} ${dimension.label}`,
+      deltas: { [modalDimensionId]: delta },
+      baselines: { [modalDimensionId]: modalCurrentTenantLimit },
     })
     setIsRequestOpen(false)
     setRequestStatus('Request sent to Provider Admin for approval.')
@@ -832,7 +846,7 @@ export function TenantAdminQuotasPage({
 
   const getLimitRowActions = (dimensionId: QuotaDimensionId): IAction[] => [
     {
-      title: 'Request increase',
+      title: 'Request quota change',
       onClick: () => openRequestModal(dimensionId),
     },
   ]
@@ -856,7 +870,7 @@ export function TenantAdminQuotasPage({
     <div className="provider-admin-workspace-page tenant-admin-quotas">
       <TenantAdminWorkspacePageHeader
         title="Quotas"
-        lede="Tenant limits, project distribution, and increase requests."
+        lede="Tenant limits, project distribution, and quota change requests."
       />
 
       {requestStatus ? (
@@ -999,7 +1013,7 @@ export function TenantAdminQuotasPage({
                 className="provider-admin-quotas__toolbar-actions"
               >
                 <Button variant="primary" onClick={() => openRequestModal()}>
-                  Request quota increase
+                  Request quota change
                 </Button>
               </ToolbarItem>
             </ToolbarContent>
@@ -1449,7 +1463,7 @@ export function TenantAdminQuotasPage({
                 className="provider-admin-quotas__toolbar-actions"
               >
                 <Button variant="primary" onClick={() => openRequestModal()}>
-                  Request quota increase
+                  Request quota change
                 </Button>
               </ToolbarItem>
             </ToolbarContent>
@@ -1457,7 +1471,7 @@ export function TenantAdminQuotasPage({
 
           {requestRows.length === 0 ? (
             <Content component="p" className="provider-admin-quotas__secondary-cell">
-              No increase requests yet.
+              No quota change requests yet.
             </Content>
           ) : filteredRequestRows.length === 0 ? (
             <CatalogFilterEmptyState
@@ -1478,21 +1492,21 @@ export function TenantAdminQuotasPage({
                 }
               />
               <Table
-                aria-label="Tenant quota increase requests"
+                aria-label="Tenant quota change requests"
                 className="provider-admin-quotas__table"
               >
                 <Thead>
                   <Tr>
                     <Th sort={getRequestsSortParams(0)}>Resource</Th>
                     <Th sort={getRequestsSortParams(1)}>Service</Th>
-                    <Th sort={getRequestsSortParams(2)}>Increase</Th>
+                    <Th sort={getRequestsSortParams(2)}>Change</Th>
                     <Th sort={getRequestsSortParams(3)}>Requested by</Th>
                     <Th sort={getRequestsSortParams(4)}>Status</Th>
                   </Tr>
                 </Thead>
                 <Tbody>
                   {sortedRequestRows.map((row) => {
-                    const { request, dimension, amount, service } = row
+                    const { request, dimension, change, service } = row
                     return (
                       <Tr key={request.id}>
                         <Td dataLabel="Resource">
@@ -1509,11 +1523,16 @@ export function TenantAdminQuotasPage({
                         <Td dataLabel="Service" className="provider-admin-quotas__cell--middle">
                           {service}
                         </Td>
-                        <Td
-                          dataLabel="Increase"
-                          className="provider-admin-quotas__cell--middle"
-                        >
-                          +{formatQuotaLimitValue(amount, dimension.unit)}
+                        <Td dataLabel="Change" className="provider-admin-quotas__cell--middle">
+                          <Content component="p" className="provider-admin-quotas__primary-cell">
+                            {change.currentLabel} → {change.resultingLabel}
+                          </Content>
+                          <Content
+                            component="p"
+                            className="provider-admin-quotas__secondary-cell"
+                          >
+                            Request: {change.deltaLabel}
+                          </Content>
                         </Td>
                         <Td
                           dataLabel="Requested by"
@@ -1542,7 +1561,7 @@ export function TenantAdminQuotasPage({
         onClose={() => setIsRequestOpen(false)}
         aria-labelledby="tenant-admin-request-quota-title"
       >
-        <ModalHeader title="Request quota increase" labelId="tenant-admin-request-quota-title" />
+        <ModalHeader title="Request quota change" labelId="tenant-admin-request-quota-title" />
         <ModalBody>
           <Form className="provider-admin-quotas__default-limit-form">
             <FormGroup label="Service" isRequired fieldId="ta-request-service">
@@ -1584,34 +1603,39 @@ export function TenantAdminQuotasPage({
               </FormSelect>
             </FormGroup>
             <FormGroup
-              label={`Increase by (${modalDimension.unit})`}
+              label={`Adjustment (${modalDimension.unit})`}
               isRequired
               fieldId="ta-request-limit"
             >
               <NumberInput
                 id="ta-request-limit"
                 value={modalValue}
-                min={0}
-                onMinus={() => setModalValue((current) => Math.max(0, current - 1))}
+                min={modalAdjustmentMin}
+                onMinus={() =>
+                  setModalValue((current) => Math.max(modalAdjustmentMin, current - 1))
+                }
                 onPlus={() => setModalValue((current) => current + 1)}
                 onChange={(event) => {
                   const next = Number((event.target as HTMLInputElement).value)
                   if (Number.isFinite(next)) {
-                    setModalValue(Math.max(0, next))
+                    setModalValue(Math.max(modalAdjustmentMin, next))
                   }
                 }}
               />
               <FormHelperText>
                 <HelperText>
                   <HelperTextItem>
-                    Current limit:{' '}
-                    {formatQuotaLimitValue(modalCurrentTenantLimit, modalDimension.unit)}
+                    Current:{' '}
+                    {formatQuotaQuantity(modalCurrentTenantLimit, modalDimension.unit)}
                     {modalRequestedNewLimit !== null
-                      ? ` · New limit: ${formatQuotaLimitValue(
+                      ? ` → New limit: ${formatQuotaQuantity(
                           modalRequestedNewLimit,
                           modalDimension.unit,
-                        )}`
-                      : null}
+                        )} (${formatSignedQuotaDelta(
+                          modalRequestedNewLimit - modalCurrentTenantLimit,
+                          modalDimension.unit,
+                        )})`
+                      : ' · Enter a positive or negative adjustment'}
                   </HelperTextItem>
                 </HelperText>
               </FormHelperText>
@@ -1622,7 +1646,7 @@ export function TenantAdminQuotasPage({
           <Button
             variant="primary"
             onClick={handleSubmitRequest}
-            isDisabled={modalValue <= 0}
+            isDisabled={modalValue === 0}
           >
             Submit request
           </Button>

@@ -63,6 +63,7 @@ import {
 import {
   clearPlatformDefaultLimit,
   getPlatformDefaultLimits,
+  getQuotaRequestChangeView,
   getQuotaRequestResource,
   listQuotaRequests,
   requestStatusLabel,
@@ -239,6 +240,7 @@ export function ProviderAdminQuotasPage() {
     ...SEED_OVERRIDES,
   }))
   const [requests, setRequests] = useState<QuotaIncreaseRequest[]>(() => listQuotaRequests())
+  const [reviewRequestId, setReviewRequestId] = useState<string | null>(null)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [highlightedDefaultDimensionId, setHighlightedDefaultDimensionId] =
     useState<QuotaDimensionId | null>(null)
@@ -334,7 +336,8 @@ export function ProviderAdminQuotasPage() {
   const requestRows = useMemo(() => {
     return requests.flatMap((request) => {
       const resource = getQuotaRequestResource(request)
-      if (!resource) {
+      const change = getQuotaRequestChangeView(request)
+      if (!resource || !change) {
         return []
       }
       const dimension = getQuotaDimension(resource.dimensionId)
@@ -343,12 +346,17 @@ export function ProviderAdminQuotasPage() {
           request,
           dimensionId: resource.dimensionId,
           amount: resource.amount,
+          change,
           dimension,
           service: getQuotaDomain(dimension.domainId).label,
         },
       ]
     })
   }, [requests])
+  const reviewRequestRow = useMemo(
+    () => requestRows.find((row) => row.request.id === reviewRequestId) ?? null,
+    [requestRows, reviewRequestId],
+  )
   const filteredRequestRows = useMemo(() => {
     const query = requestsSearch.trim().toLowerCase()
     return requestRows.filter((row) => {
@@ -817,6 +825,15 @@ export function ProviderAdminQuotasPage() {
   const handleResolve = (id: string, decision: 'approved' | 'denied') => {
     resolveQuotaIncreaseRequest(id, decision)
     setRequests(listQuotaRequests())
+    setReviewRequestId(null)
+  }
+
+  const openReviewModal = (id: string) => {
+    setReviewRequestId(id)
+  }
+
+  const closeReviewModal = () => {
+    setReviewRequestId(null)
   }
 
   const handleTabSelect = (_event: unknown, eventKey: string | number) => {
@@ -833,7 +850,7 @@ export function ProviderAdminQuotasPage() {
     <div className="provider-admin-workspace-page provider-admin-quotas">
       <ProviderAdminWorkspacePageHeader
         title="Quotas"
-        lede="Default limits, tenant overrides, and increase requests across the platform."
+        lede="Default limits, tenant overrides, and quota change requests across the platform."
       />
 
       <Tabs
@@ -1397,13 +1414,13 @@ export function ProviderAdminQuotasPage() {
                   requestsFilterParts.length > 0 ? clearRequestsFilters : undefined
                 }
               />
-              <Table aria-label="Quota increase requests" className="provider-admin-quotas__table">
+              <Table aria-label="Quota change requests" className="provider-admin-quotas__table">
                 <Thead>
                   <Tr>
                     <Th>Tenant</Th>
                     <Th>Resource</Th>
                     <Th>Service</Th>
-                    <Th>Increase</Th>
+                    <Th>Change</Th>
                     <Th>Requested by</Th>
                     <Th>Status</Th>
                     <Th screenReaderText="Actions" />
@@ -1411,7 +1428,7 @@ export function ProviderAdminQuotasPage() {
                 </Thead>
                 <Tbody>
                   {filteredRequestRows.map((row) => {
-                    const { request, dimension, amount, service } = row
+                    const { request, dimension, change, service } = row
                     return (
                       <Tr key={request.id}>
                         <Td dataLabel="Tenant">
@@ -1438,11 +1455,13 @@ export function ProviderAdminQuotasPage() {
                         <Td dataLabel="Service" className="provider-admin-quotas__cell--middle">
                           {service}
                         </Td>
-                        <Td
-                          dataLabel="Increase"
-                          className="provider-admin-quotas__cell--middle"
-                        >
-                          +{formatQuotaLimitValue(amount, dimension.unit)}
+                        <Td dataLabel="Change" className="provider-admin-quotas__cell--middle">
+                          <Content component="p" className="provider-admin-quotas__primary-cell">
+                            {change.currentLabel} → {change.resultingLabel}
+                          </Content>
+                          <Content component="p" className="provider-admin-quotas__secondary-cell">
+                            Request: {change.deltaLabel}
+                          </Content>
                         </Td>
                         <Td
                           dataLabel="Requested by"
@@ -1468,9 +1487,9 @@ export function ProviderAdminQuotasPage() {
                             <Flex gap={{ default: 'gapSm' }}>
                               <Button
                                 variant="secondary"
-                                onClick={() => handleResolve(request.id, 'approved')}
+                                onClick={() => openReviewModal(request.id)}
                               >
-                                Approve
+                                Review
                               </Button>
                               <Button
                                 variant="link"
@@ -1490,6 +1509,66 @@ export function ProviderAdminQuotasPage() {
           )}
         </div>
       ) : null}
+
+      <Modal
+        variant={ModalVariant.small}
+        isOpen={reviewRequestRow !== null}
+        onClose={closeReviewModal}
+        aria-labelledby="provider-admin-review-quota-title"
+      >
+        <ModalHeader
+          title="Review quota change"
+          labelId="provider-admin-review-quota-title"
+        />
+        <ModalBody>
+          {reviewRequestRow ? (
+            <>
+              <Content component="p" className="provider-admin-quotas__section-lede">
+                {reviewRequestRow.request.tenantName}
+                {reviewRequestRow.request.projectName
+                  ? ` · ${reviewRequestRow.request.projectName}`
+                  : null}{' '}
+                · {reviewRequestRow.dimension.label}
+              </Content>
+              <Content component="p" className="provider-admin-quotas__primary-cell">
+                {reviewRequestRow.change.beforeAfterLabel}
+              </Content>
+              <Content component="p" className="provider-admin-quotas__secondary-cell">
+                Current limit: {reviewRequestRow.change.currentLabel}
+                <br />
+                Requested change: {reviewRequestRow.change.deltaLabel}
+                <br />
+                Resulting limit: {reviewRequestRow.change.resultingLabel}
+              </Content>
+            </>
+          ) : null}
+        </ModalBody>
+        <ModalFooter>
+          <Button
+            variant="primary"
+            onClick={() => {
+              if (reviewRequestRow) {
+                handleResolve(reviewRequestRow.request.id, 'approved')
+              }
+            }}
+          >
+            Approve
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              if (reviewRequestRow) {
+                handleResolve(reviewRequestRow.request.id, 'denied')
+              }
+            }}
+          >
+            Deny
+          </Button>
+          <Button variant="link" onClick={closeReviewModal}>
+            Cancel
+          </Button>
+        </ModalFooter>
+      </Modal>
 
       <Modal
         variant={ModalVariant.small}
