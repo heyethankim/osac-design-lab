@@ -22,7 +22,7 @@ export type ClusterCatalogDetailsVariant = 'entity' | 'provider'
 export type ClusterCatalogDetailsContent = {
   service: string
   statusLabel: string
-  statusColor: 'green' | 'grey' | 'blue'
+  statusColor: 'green' | 'grey' | 'blue' | 'orange'
   rateSummary: string
   scope: PublishCatalogScope
   visibilityLabel: string

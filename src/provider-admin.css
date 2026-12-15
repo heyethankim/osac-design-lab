@@ -3851,6 +3851,26 @@ a.provider-admin-network-inventory__related-link:hover {
   margin-block-end: 0;
 }
 
+/*
+ * PatternFly's animated list::after accent can overflow the tab list by 1px
+ * when the last tab is current. That spawns a horizontal scrollbar and drops
+ * the underline into the scrollbar gutter (seen on "Virtual machines").
+ */
+.provider-admin-catalog-items__service-tabs .pf-v6-c-tabs__list {
+  align-items: stretch;
+  overflow-x: clip;
+}
+
+.provider-admin-catalog-items__service-tabs .pf-v6-c-tabs__link {
+  align-items: center;
+}
+
+.provider-admin-catalog-items__service-tabs .pf-v6-c-tabs__item-text {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+}
+
 .provider-admin-catalog-items__tab-count {
   margin-inline-start: var(--pf-t--global--spacer--sm);
   color: var(--pf-t--global--text--color--subtle);
@@ -4490,6 +4510,96 @@ html[data-wizard-width='max'] .catalog-wizard-page__wizard.pf-v6-c-wizard .pf-v6
     var(--pf-t--global--border--color--default);
 }
 
+.entity-details-page__addon-operator-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.entity-details-page__addon-operator-item {
+  margin: 0;
+  padding-block: var(--pf-t--global--spacer--md);
+  border-block-end: var(--pf-t--global--border--width--regular) solid
+    var(--pf-t--global--border--color--default);
+}
+
+.entity-details-page__addon-operator-item:first-child {
+  padding-block-start: 0;
+}
+
+.entity-details-page__addon-operator-item:last-child {
+  border-block-end: 0;
+  padding-block-end: 0;
+}
+
+.entity-details-page__addon-operator-item-main {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pf-t--global--spacer--md);
+  min-width: 0;
+}
+
+.entity-details-page__addon-operator-logo-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--pf-t--global--border--radius--sm);
+  background-color: var(--pf-t--global--background--color--secondary--default);
+}
+
+.entity-details-page__addon-operator-logo {
+  width: 2rem;
+  height: 2rem;
+  object-fit: contain;
+}
+
+.entity-details-page__addon-operator-copy {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pf-t--global--spacer--xs);
+}
+
+.entity-details-page__addon-operator-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pf-t--global--spacer--sm);
+}
+
+.entity-details-page__addon-operator-name {
+  font-weight: var(--pf-t--global--font--weight--body--bold);
+  line-height: var(--pf-t--global--font--line-height--heading);
+  color: var(--pf-t--global--text--color--regular);
+}
+
+.entity-details-page__addon-operator-version.pf-v6-c-content--p {
+  margin: 0;
+  color: var(--pf-t--global--text--color--subtle);
+  font-size: var(--pf-t--global--font--size--body--sm);
+}
+
+.entity-details-page__addon-operator-description.pf-v6-c-content--p,
+.entity-details-page__addon-operator-empty.pf-v6-c-content--p {
+  margin: 0;
+  color: var(--pf-t--global--text--color--subtle);
+  max-width: 48rem;
+}
+
+.entity-details-page__addon-operator-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pf-t--global--spacer--xs);
+  margin-block-start: var(--pf-t--global--spacer--xs);
+}
+
 .entity-details-page__column-block {
   display: flex;
   flex-direction: column;
@@ -5076,6 +5186,11 @@ html[data-wizard-width='max'] .catalog-wizard-page__wizard.pf-v6-c-wizard .pf-v6
 
 .provider-admin-catalog-items__card--unpublished.pf-v6-c-card {
   --pf-v6-c-card--BackgroundColor: var(--pf-t--global--background--color--secondary--default);
+}
+
+.provider-admin-catalog-items__card--focused.pf-v6-c-card {
+  outline: 2px solid var(--pf-t--global--border--color--status--warning--default);
+  outline-offset: 2px;
 }
 
 .provider-admin-catalog-items__card-footer {
@@ -8489,3 +8604,160 @@ html[data-wizard-width='max'] .catalog-wizard-page__wizard.pf-v6-c-wizard .pf-v6
   margin-block-start: var(--pf-t--global--spacer--xs);
 }
 
+
+/* Catalog → Add-on operators */
+.provider-admin-addon-operators__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
+  gap: var(--pf-t--global--spacer--lg);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  align-items: stretch;
+}
+
+.provider-admin-addon-operators__card {
+  height: 100%;
+}
+
+.provider-admin-addon-operators__card .pf-v6-c-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pf-t--global--spacer--md);
+  padding-block: var(--pf-t--global--spacer--lg);
+  padding-inline: var(--pf-t--global--spacer--lg);
+  min-block-size: 12.5rem;
+}
+
+.provider-admin-addon-operators__card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--pf-t--global--spacer--md);
+}
+
+.provider-admin-addon-operators__card-identity {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pf-t--global--spacer--md);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.provider-admin-addon-operators__card-logo,
+.provider-admin-addon-operators__detail-logo {
+  display: block;
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+
+.provider-admin-addon-operators__card-status,
+.provider-admin-addon-operators__list-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pf-t--global--spacer--sm);
+  flex: 0 0 auto;
+}
+
+.provider-admin-addon-operators__card-name {
+  font-weight: var(--pf-t--global--font--weight--body--bold);
+  text-align: start;
+  font-size: var(--pf-t--global--font--size--md);
+  line-height: var(--pf-t--global--font--line-height--heading);
+}
+
+.provider-admin-addon-operators__card-description {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  flex: 1 1 auto;
+}
+
+.provider-admin-addon-operators__card-fleet {
+  margin-block-start: var(--pf-t--global--spacer--sm);
+}
+
+.addon-operator-fleet-health {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pf-t--global--spacer--sm);
+}
+
+.addon-operator-fleet-health__prefix,
+.addon-operator-fleet-health__empty {
+  color: var(--pf-t--global--text--color--subtle);
+  font-size: var(--pf-t--global--font--size--sm);
+}
+
+.addon-operator-fleet-health__badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--pf-t--global--spacer--xs);
+}
+
+.provider-admin-addon-operators__card-versions {
+  margin-block-start: auto;
+}
+
+.provider-admin-addon-operators__table {
+  margin-block-start: var(--pf-t--global--spacer--sm);
+}
+
+.provider-admin-addon-operators__used-by {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
+.provider-admin-addon-operators__detail-tabs {
+  margin-block-end: var(--pf-t--global--spacer--lg);
+}
+
+.provider-admin-addon-operators__cluster-health {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pf-t--global--spacer--md);
+}
+
+.provider-admin-addon-operators__health-error {
+  margin: 0;
+  max-width: 48rem;
+}
+
+.entity-details-page__addon-operator-error {
+  margin-block-start: var(--pf-t--global--spacer--sm);
+}
+
+.tenant-catalog-item-details__operator-failures {
+  margin: var(--pf-t--global--spacer--md) 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pf-t--global--spacer--md);
+}
+
+.tenant-catalog-item-details__operator-failures > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--pf-t--global--spacer--sm);
+}
+
+.tenant-catalog-item-details__operator-failure-cluster {
+  font-weight: var(--pf-t--global--font--weight--body--bold);
+}
+
+.tenant-catalog-item-details__operator-failure-message {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--pf-t--global--text--color--subtle);
+  font-size: var(--pf-t--global--font--size--sm);
+}
+
+.entity-details-page__addon-operator-error-body {
+  margin-block-start: var(--pf-t--global--spacer--xs);
+  margin-block-end: 0;
+}

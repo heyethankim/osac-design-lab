@@ -18,7 +18,7 @@ export type BareMetalCatalogDetailsVariant = 'entity' | 'provider'
 export type BareMetalCatalogDetailsContent = {
   service: string
   statusLabel: string
-  statusColor: 'green' | 'grey' | 'blue'
+  statusColor: 'green' | 'grey' | 'blue' | 'orange'
   rateSummary: string
   scope: PublishCatalogScope
   visibilityLabel: string

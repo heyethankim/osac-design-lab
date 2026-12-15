@@ -30,6 +30,8 @@ import {
   Title,
   Tooltip,
 } from '@patternfly/react-core'
+import { isCatalogPublishBlockedDemoItem } from '../components/quotaNotifications/CatalogProvisionErrorsPanel'
+import { CATALOG_PROVISION_FAILURE } from '../quotaNotifications/catalogProvisionErrors'
 import { Table, ActionsColumn, Tbody, Td, Th, Thead, Tr, type IAction } from '@patternfly/react-table'
 import { CatalogServiceFilterToggle, countCatalogServices, toggleCatalogServiceFilter } from '../components/catalog/CatalogServiceFilterToggle'
 import { CatalogFilterEmptyState } from '../components/catalog/CatalogFilterEmptyState'
@@ -52,20 +54,23 @@ import { CatalogSpecRowsList } from '../components/catalog/CatalogSpecRowsList'
 import { findCatalogLinkedTemplate } from '../catalog/hardwareSpecs'
 import { getCatalogViewMode, setCatalogViewMode, type CatalogViewMode } from '../catalog/viewMode'
 import {
-  findCatalogItemByWorkspaceParam,
-  getWorkspaceActionParam,
-  getWorkspaceCatalogItemParam,
-  getWorkspaceDesignParam,
-  getWorkspaceServiceParam,
-  getWorkspaceStepParam,
-  syncWorkspaceCatalogItemParam,
   WORKSPACE_ACTION_CREATE_CATALOG_ITEM,
   WORKSPACE_ACTION_PARAM,
+  WORKSPACE_CATALOG_FOCUS_PUBLISH_BLOCKED,
   WORKSPACE_DESIGN_MULTI_SERVICE,
   WORKSPACE_DESIGN_PARAM,
   WORKSPACE_DESIGN_VM_NO_SERVICE,
   WORKSPACE_SERVICE_PARAM,
   WORKSPACE_STEP_PARAM,
+  findCatalogItemByWorkspaceParam,
+  getWorkspaceActionParam,
+  getWorkspaceCatalogFocusParam,
+  getWorkspaceCatalogItemParam,
+  getWorkspaceDesignParam,
+  getWorkspaceServiceParam,
+  getWorkspaceStepParam,
+  syncWorkspaceCatalogFocusParam,
+  syncWorkspaceCatalogItemParam,
 } from '../shared/workspaceNavUrl'
 import type { RegisteredOrganization } from '../providerAdmin/organizations'
 import { sortByDemoCatalogOrder } from '../providerSetup/prototypeEntry'
@@ -223,6 +228,17 @@ function CatalogStatusLabel({
     )
   }
 
+  if (isCatalogPublishBlockedDemoItem(item.displayName)) {
+    return (
+      <Label
+        color="orange"
+        className="provider-admin-catalog-items__card-label provider-admin-catalog-items__status"
+      >
+        Blocked
+      </Label>
+    )
+  }
+
   const status = getCatalogItemStatus(item)
   const isLive = status === 'live'
 
@@ -345,6 +361,8 @@ export function ProviderAdminCatalogPage({
   onEditLeaveAttemptChange,
 }: ProviderAdminCatalogPageProps) {
   const [searchParams, setSearchParams] = useSearchParams()
+  const catalogFocus = getWorkspaceCatalogFocusParam(searchParams)
+  const isPublishBlockedFocus = catalogFocus === WORKSPACE_CATALOG_FOCUS_PUBLISH_BLOCKED
   const initialServiceFilters = catalogItems.map(getDraftServiceId)
   const [selectedFilters, setSelectedFilters] = useState<Set<CatalogServiceId>>(
     () => new Set(initialServiceFilters.length > 0 ? initialServiceFilters : ['baremetal']),
@@ -354,6 +372,7 @@ export function ProviderAdminCatalogPage({
   const [organizationFilter, setOrganizationFilter] = useState('')
   const [viewMode, setViewMode] = useState<CatalogViewMode>(() => getCatalogViewMode('grid'))
   const [searchValue, setSearchValue] = useState('')
+  const appliedCatalogFocusRef = useRef<string | null>(null)
   const [organizations, setOrganizations] = useState(() => getProviderRegisteredOrganizations())
   const [isPublishWizardOpen, setIsPublishWizardOpen] = useState(false)
   const [isVmCreateWizardOpen, setIsVmCreateWizardOpen] = useState(false)
@@ -442,6 +461,42 @@ export function ProviderAdminCatalogPage({
       }
     }
   }, [])
+
+  useEffect(() => {
+    if (!isPublishBlockedFocus) {
+      if (appliedCatalogFocusRef.current != null) {
+        appliedCatalogFocusRef.current = null
+      }
+      return
+    }
+
+    if (appliedCatalogFocusRef.current === catalogFocus) {
+      return
+    }
+    appliedCatalogFocusRef.current = catalogFocus
+
+    const match =
+      orderedCatalogItems.find(
+        (item) => item.displayName === CATALOG_PROVISION_FAILURE.catalogItemDisplayName,
+      ) ??
+      findCatalogItemByWorkspaceParam(
+        orderedCatalogItems,
+        CATALOG_PROVISION_FAILURE.catalogItemDisplayName,
+      )
+
+    if (!match) {
+      return
+    }
+
+    setSelectedCatalogItem(match)
+    setIsViewingDetails(true)
+    syncWorkspaceCatalogItemParam(setSearchParams, match.catalogItemId, { replace: true })
+  }, [catalogFocus, isPublishBlockedFocus, orderedCatalogItems, setSearchParams])
+
+  const clearCatalogFocus = () => {
+    appliedCatalogFocusRef.current = null
+    syncWorkspaceCatalogFocusParam(setSearchParams, null, { replace: true })
+  }
 
   const beginCatalogItemCreateReveal = (catalogItemId: string) => {
     if (createRevealTimeoutRef.current !== null) {
@@ -644,6 +699,7 @@ export function ProviderAdminCatalogPage({
   const closeDetails = () => {
     setIsViewingDetails(false)
     syncWorkspaceCatalogItemParam(setSearchParams, null)
+    clearCatalogFocus()
   }
 
   const closeCreateWizard = () => {

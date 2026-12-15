@@ -27,6 +27,7 @@ export type LaunchInstanceWizardStepId =
   | 'cluster-version'
   | 'node-topology'
   | 'networking'
+  | 'addon-operators'
   | 'review'
   | 'provisioning'
 
@@ -58,14 +59,9 @@ export const LAUNCH_INSTANCE_WIZARD_STEPS: ReadonlyArray<{
     label: 'Review',
     description: '',
   },
-  {
-    id: 'provisioning',
-    label: 'Provisioning',
-    description: '',
-  },
 ]
 
-/** Bare metal launch flow: General → Networking → Review → Provisioning. */
+/** Bare metal launch flow: General → Networking → Review. */
 export const BAREMETAL_LAUNCH_INSTANCE_WIZARD_STEPS: ReadonlyArray<{
   id: LaunchInstanceWizardStepId
   label: string
@@ -74,10 +70,9 @@ export const BAREMETAL_LAUNCH_INSTANCE_WIZARD_STEPS: ReadonlyArray<{
   { id: 'general', label: 'General', description: '' },
   { id: 'networking', label: 'Networking', description: '' },
   { id: 'review', label: 'Review', description: '' },
-  { id: 'provisioning', label: 'Provisioning', description: '' },
 ]
 
-/** Bare metal with editable Hardware & OS: General → Hardware → OS → Networking → Review → Provisioning. */
+/** Bare metal with editable Hardware & OS: General → Hardware → OS → Networking → Review. */
 export const BAREMETAL_HARDWARE_OS_LAUNCH_INSTANCE_WIZARD_STEPS: ReadonlyArray<{
   id: LaunchInstanceWizardStepId
   label: string
@@ -88,24 +83,23 @@ export const BAREMETAL_HARDWARE_OS_LAUNCH_INSTANCE_WIZARD_STEPS: ReadonlyArray<{
   { id: 'os', label: 'OS', description: '' },
   { id: 'networking', label: 'Networking', description: '' },
   { id: 'review', label: 'Review', description: '' },
-  { id: 'provisioning', label: 'Provisioning', description: '' },
 ]
 
-/** Cluster launch flow: General → Cluster version → Node topology → Networking → Review → Provisioning. */
+/** Cluster launch flow: Details → Cluster version → Node topology → Networking → Add-on operators → Review. */
 export const CLUSTER_LAUNCH_INSTANCE_WIZARD_STEPS: ReadonlyArray<{
   id: LaunchInstanceWizardStepId
   label: string
   description: string
 }> = [
-  { id: 'general', label: 'General', description: '' },
+  { id: 'general', label: 'Details', description: '' },
   { id: 'cluster-version', label: 'Cluster version', description: '' },
   { id: 'node-topology', label: 'Node topology', description: '' },
   { id: 'networking', label: 'Networking', description: '' },
+  { id: 'addon-operators', label: 'Add-on operators', description: '' },
   { id: 'review', label: 'Review', description: '' },
-  { id: 'provisioning', label: 'Provisioning', description: '' },
 ]
 
-/** VM launch flow: General → Configure → Networking → Review → Provisioning. */
+/** VM launch flow: General → Configure → Networking → Review. */
 export const VM_LAUNCH_INSTANCE_WIZARD_STEPS: ReadonlyArray<{
   id: LaunchInstanceWizardStepId
   label: string
@@ -115,7 +109,6 @@ export const VM_LAUNCH_INSTANCE_WIZARD_STEPS: ReadonlyArray<{
   { id: 'configure', label: 'Configure', description: '' },
   { id: 'networking', label: 'Networking', description: '' },
   { id: 'review', label: 'Review', description: '' },
-  { id: 'provisioning', label: 'Provisioning', description: '' },
 ]
 
 export function getLaunchInstanceWizardSteps(options: {
@@ -125,9 +118,15 @@ export function getLaunchInstanceWizardSteps(options: {
   bareMetalOsEditable?: boolean
   /** @deprecated Prefer bareMetalHardwareEditable / bareMetalOsEditable. */
   bareMetalHardwareOsEditable?: boolean
+  addonOperatorsModeLabel?: string
 }) {
   if (options.serviceId === 'cluster') {
-    return CLUSTER_LAUNCH_INSTANCE_WIZARD_STEPS
+    return CLUSTER_LAUNCH_INSTANCE_WIZARD_STEPS.map((step) => {
+      if (step.id === 'addon-operators' && options.addonOperatorsModeLabel) {
+        return { ...step, description: options.addonOperatorsModeLabel }
+      }
+      return step
+    })
   }
 
   if (options.serviceId === 'virtual-machine') {
@@ -173,6 +172,8 @@ export const LAUNCH_INSTANCE_WIZARD_DEMO = {
   reviewProvisioningNote:
     'Provisioning takes 10–20 minutes — live progress tracks setup in your environment.',
   confirmProvisioningLabel: 'Confirm & start provisioning',
+  confirmProvisioningTransitionMs: 1100,
+  confirmProvisioningLoadingLabel: 'Starting provisioning',
   provisioningKicker: 'Provisioning in progress',
   provisioningTitle: 'Booting your instance',
   provisioningLede:
@@ -334,6 +335,11 @@ export type LaunchInstanceWizardForm = {
   externalIpPoolId: string
   /** Email when this resource is ready or fails (in-flow notification opt-in). */
   notifyOnReadyOrFailed: boolean
+  /**
+   * Extra operators the tenant adds beyond the catalog template set.
+   * Template-mandatory operators are tracked separately from the catalog item.
+   */
+  userAddonOperatorIds: string[]
 }
 
 export const LAUNCH_INSTANCE_NAME_PREFIX_BY_SERVICE: Record<CatalogServiceId, string> = {
@@ -420,6 +426,7 @@ export const DEFAULT_LAUNCH_INSTANCE_WIZARD_FORM: LaunchInstanceWizardForm = {
   securityGroupId: '',
   externalIpPoolId: '',
   notifyOnReadyOrFailed: true,
+  userAddonOperatorIds: [],
 }
 
 export function createLaunchInstanceWizardForm(options: {
@@ -512,6 +519,7 @@ export function createLaunchInstanceWizardForm(options: {
     subnetId: options.subnetId,
     securityGroupId: options.securityGroupId,
     externalIpPoolId: options.externalIpPoolId,
+    userAddonOperatorIds: [],
   }
 }
 

@@ -84,6 +84,7 @@ import {
 import { InstanceSpecMultiFilter } from '../../components/shared/InstanceSpecMultiFilter'
 import { LAUNCH_INSTANCE_WIZARD_DEMO } from '../../tenantUser/launchInstanceWizard'
 import {
+  ensureAddonOperatorsProvisionedCluster,
   ensureTenantDemoInstances,
   removeTenantUserInstance,
   updateTenantUserInstance,
@@ -223,7 +224,14 @@ export function TenantUserInstancesPage({
       return
     }
 
-    const normalized = ensureTenantDemoInstances(tenantSlug, organization?.name ?? tenantSlug)
+    const topic = searchParams.get('topic')?.trim()
+    const normalized =
+      topic === 'addon-operators'
+        ? ensureAddonOperatorsProvisionedCluster(
+            tenantSlug,
+            organization?.name ?? tenantSlug,
+          )
+        : ensureTenantDemoInstances(tenantSlug, organization?.name ?? tenantSlug)
     onInstancesChange((current) => {
       if (
         current.length === normalized.length &&
@@ -377,11 +385,14 @@ export function TenantUserInstancesPage({
     }
 
     const match = instances.find((instance) => instance.id === openInstanceId) ?? null
-    if (match) {
-      setSelectedInstanceId(match.id)
-      setIsDetailsDrawerOpen(true)
-      syncWorkspaceInstanceParam(setSearchParams, match.name, { replace: true })
+    if (!match) {
+      // Instance may still be landing in parent state — keep openInstanceId until it appears.
+      return
     }
+
+    setSelectedInstanceId(match.id)
+    setIsDetailsDrawerOpen(true)
+    syncWorkspaceInstanceParam(setSearchParams, match.name, { replace: true })
     onOpenInstanceConsumed?.()
   }, [openInstanceId, instances, onOpenInstanceConsumed, setSearchParams])
 

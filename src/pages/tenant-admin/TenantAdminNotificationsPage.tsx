@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Badge, Button, Tab, Tabs, TabTitleText } from '@patternfly/react-core'
 import { PlusIcon } from '@patternfly/react-icons/dist/esm/icons/plus-icon'
@@ -8,8 +8,8 @@ import { NotificationInboxDetailsPage } from '../../components/quotaNotification
 import { NotificationSubscriptionDetailsPage } from '../../components/quotaNotifications/NotificationSubscriptionDetailsPage'
 import { NotificationSubscriptionsHub } from '../../components/quotaNotifications/NotificationSubscriptionsHub'
 import { NotificationsInboxHub } from '../../components/quotaNotifications/NotificationsInboxHub'
+import { usePersonaInbox } from '../../components/quotaNotifications/usePersonaInbox'
 import type { DemoNotification } from '../../quotaNotifications/demoData'
-import { listInboxNotifications } from '../../quotaNotifications/notificationsInbox'
 import {
   unsubscribe,
   type NotificationSubscription,
@@ -43,34 +43,32 @@ export function TenantAdminNotificationsPage({
   const [selected, setSelected] = useState<NotificationSubscription | null>(null)
   const [startInEditMode, setStartInEditMode] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
-  const [readIds, setReadIds] = useState<ReadonlySet<string>>(() => new Set())
-  const [dismissedIds, setDismissedIds] = useState<ReadonlySet<string>>(() => new Set())
-  const [announcementTick, setAnnouncementTick] = useState(0)
-
-  useEffect(() => {
-    const refresh = () => setAnnouncementTick((tick) => tick + 1)
-    window.addEventListener('osac-announcements-changed', refresh)
-    return () => window.removeEventListener('osac-announcements-changed', refresh)
-  }, [])
+  const {
+    items: inboxItems,
+    dismissedItems,
+    markRead,
+    markUnread,
+    markAllRead,
+    dismiss,
+    restore,
+    getById,
+    isDismissed,
+  } = usePersonaInbox(PERSONA)
 
   useEffect(() => {
     if (notificationParam) {
       setActiveTab('alerts')
-      setReadIds((current) => new Set([...current, notificationParam]))
+      markRead(notificationParam)
     }
-  }, [notificationParam])
-
-  const inboxItems = useMemo(() => {
-    void announcementTick
-    return listInboxNotifications(PERSONA)
-      .filter((item) => !dismissedIds.has(item.id))
-      .map((item) => (readIds.has(item.id) ? { ...item, unread: false } : item))
-  }, [announcementTick, dismissedIds, readIds])
+  }, [notificationParam, markRead])
 
   const unreadCount = inboxItems.filter((item) => item.unread).length
   const selectedInbox: DemoNotification | null = notificationParam
-    ? (inboxItems.find((item) => item.id === notificationParam) ?? null)
+    ? getById(notificationParam)
     : null
+  const selectedInboxDismissed = notificationParam
+    ? isDismissed(notificationParam)
+    : false
 
   useEffect(() => {
     if (notificationParam && !selectedInbox) {
@@ -112,7 +110,7 @@ export function TenantAdminNotificationsPage({
   }
 
   const openInboxDetails = (notification: DemoNotification) => {
-    setReadIds((current) => new Set([...current, notification.id]))
+    markRead(notification.id)
     syncWorkspaceNotificationParam(setSearchParams, notification.id)
     setActiveTab('alerts')
   }
@@ -121,27 +119,15 @@ export function TenantAdminNotificationsPage({
     syncWorkspaceNotificationParam(setSearchParams, null)
   }
 
-  const markInboxRead = (notificationId: string) => {
-    setReadIds((current) => new Set([...current, notificationId]))
-  }
-
-  const markInboxUnread = (notificationId: string) => {
-    setReadIds((current) => {
-      const next = new Set(current)
-      next.delete(notificationId)
-      return next
-    })
-  }
-
   const dismissInbox = (notificationId: string) => {
-    setDismissedIds((current) => new Set([...current, notificationId]))
+    dismiss(notificationId)
     if (notificationParam === notificationId) {
       syncWorkspaceNotificationParam(setSearchParams, null)
     }
   }
 
-  const markAllInboxRead = () => {
-    setReadIds((current) => new Set([...current, ...inboxItems.map((item) => item.id)]))
+  const restoreInbox = (notificationId: string) => {
+    restore(notificationId)
   }
 
   if (isWizardOpen) {
@@ -187,9 +173,11 @@ export function TenantAdminNotificationsPage({
         <NotificationInboxDetailsPage
           notification={selectedInbox}
           onBack={closeInboxDetails}
-          onMarkAsRead={() => markInboxRead(selectedInbox.id)}
-          onMarkAsUnread={() => markInboxUnread(selectedInbox.id)}
+          isDismissed={selectedInboxDismissed}
+          onMarkAsRead={() => markRead(selectedInbox.id)}
+          onMarkAsUnread={() => markUnread(selectedInbox.id)}
           onDismiss={() => dismissInbox(selectedInbox.id)}
+          onRestore={() => restoreInbox(selectedInbox.id)}
           onOpenRelated={
             onNavigateRelated
               ? () => {
@@ -248,10 +236,12 @@ export function TenantAdminNotificationsPage({
         <div className="provider-admin-notifications__tab-panel">
           <NotificationsInboxHub
             items={inboxItems}
+            dismissedItems={dismissedItems}
             onOpenDetails={openInboxDetails}
-            onMarkAsRead={markInboxRead}
-            onMarkAllAsRead={markAllInboxRead}
+            onMarkAsRead={markRead}
+            onMarkAllAsRead={markAllRead}
             onDismiss={dismissInbox}
+            onRestore={restoreInbox}
           />
         </div>
       ) : (

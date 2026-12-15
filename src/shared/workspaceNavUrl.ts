@@ -9,6 +9,21 @@ export const WORKSPACE_INSTANCE_PARAM = 'instance'
 /** Query key for an open notification alert detail (`Notifications → Alerts`). */
 export const WORKSPACE_NOTIFICATION_PARAM = 'notification'
 
+/** Query key for Quotas deep-link focus (e.g. platform GPU capacity from an alert). */
+export const WORKSPACE_QUOTA_FOCUS_PARAM = 'quotaFocus'
+
+/** Focus value: Platform GPU physical pool (H100 + A100). */
+export const WORKSPACE_QUOTA_FOCUS_PLATFORM_GPU = 'platform-gpu'
+
+/** Query key for Catalog deep-link focus (e.g. publish-blocked related checks). */
+export const WORKSPACE_CATALOG_FOCUS_PARAM = 'catalogFocus'
+
+/** Focus value: catalog item publish blocked with related validation checks. */
+export const WORKSPACE_CATALOG_FOCUS_PUBLISH_BLOCKED = 'publish-blocked'
+
+/** @deprecated Use WORKSPACE_CATALOG_FOCUS_PUBLISH_BLOCKED. */
+export const WORKSPACE_CATALOG_FOCUS_PROVISION_FAILED = WORKSPACE_CATALOG_FOCUS_PUBLISH_BLOCKED
+
 /** Query key for an open tenant detail page on Administration → Tenants. */
 export const WORKSPACE_ORGANIZATION_PARAM = 'tenant'
 
@@ -73,6 +88,10 @@ export function getWorkspaceDesignParam(
   return null
 }
 
+export type WorkspaceQuotaFocus = typeof WORKSPACE_QUOTA_FOCUS_PLATFORM_GPU
+
+export type WorkspaceCatalogFocus = typeof WORKSPACE_CATALOG_FOCUS_PUBLISH_BLOCKED
+
 export type SyncWorkspaceNavOptions = NavigateOptions & {
   /**
    * Left-nav landing navigation: always clear `?item=` so re-selecting Catalog
@@ -81,6 +100,10 @@ export type SyncWorkspaceNavOptions = NavigateOptions & {
   showLanding?: boolean
   /** Open a notification inbox detail, or `null` to clear `?notification=`. */
   notificationId?: string | null
+  /** Open Quotas with a focus context, or `null` to clear `?quotaFocus=`. */
+  quotaFocus?: WorkspaceQuotaFocus | null
+  /** Open Catalog with a focus context, or `null` to clear `?catalogFocus=`. */
+  catalogFocus?: WorkspaceCatalogFocus | null
 }
 
 function isWorkspaceAction(value: string | null | undefined): value is WorkspaceAction {
@@ -111,8 +134,93 @@ export function getWorkspaceNotificationParam(searchParams: URLSearchParams): st
   return value || null
 }
 
+export function getWorkspaceQuotaFocusParam(
+  searchParams: URLSearchParams,
+): WorkspaceQuotaFocus | null {
+  const value = searchParams.get(WORKSPACE_QUOTA_FOCUS_PARAM)?.trim()
+  if (value === WORKSPACE_QUOTA_FOCUS_PLATFORM_GPU) {
+    return value
+  }
+  return null
+}
+
 export function isNotificationsWorkspaceNav(navId: string): boolean {
   return navId === 'administration-notifications' || navId === 'notifications'
+}
+
+export function isQuotasWorkspaceNav(navId: string): boolean {
+  return navId === 'administration-quotas' || navId === 'quotas'
+}
+
+export function isCatalogWorkspaceNav(navId: string): boolean {
+  return navId === 'catalog'
+}
+
+export function getWorkspaceCatalogFocusParam(
+  searchParams: URLSearchParams,
+): WorkspaceCatalogFocus | null {
+  const value = searchParams.get(WORKSPACE_CATALOG_FOCUS_PARAM)?.trim()
+  if (
+    value === WORKSPACE_CATALOG_FOCUS_PUBLISH_BLOCKED ||
+    value === 'provision-failed'
+  ) {
+    return WORKSPACE_CATALOG_FOCUS_PUBLISH_BLOCKED
+  }
+  return null
+}
+
+/** Open or clear Catalog focus via `?catalogFocus=`. */
+export function syncWorkspaceCatalogFocusParam(
+  setSearchParams: SetURLSearchParams,
+  catalogFocus: WorkspaceCatalogFocus | null,
+  options?: NavigateOptions,
+): void {
+  setSearchParams((current) => {
+    const currentFocus = current.get(WORKSPACE_CATALOG_FOCUS_PARAM)
+    if (!catalogFocus) {
+      if (!currentFocus) {
+        return current
+      }
+      const next = new URLSearchParams(current)
+      next.delete(WORKSPACE_CATALOG_FOCUS_PARAM)
+      return next
+    }
+
+    if (currentFocus === catalogFocus) {
+      return current
+    }
+
+    const next = new URLSearchParams(current)
+    next.set(WORKSPACE_CATALOG_FOCUS_PARAM, catalogFocus)
+    return next
+  }, options)
+}
+
+/** Open or clear Quotas focus via `?quotaFocus=`. */
+export function syncWorkspaceQuotaFocusParam(
+  setSearchParams: SetURLSearchParams,
+  quotaFocus: WorkspaceQuotaFocus | null,
+  options?: NavigateOptions,
+): void {
+  setSearchParams((current) => {
+    const currentFocus = current.get(WORKSPACE_QUOTA_FOCUS_PARAM)
+    if (!quotaFocus) {
+      if (!currentFocus) {
+        return current
+      }
+      const next = new URLSearchParams(current)
+      next.delete(WORKSPACE_QUOTA_FOCUS_PARAM)
+      return next
+    }
+
+    if (currentFocus === quotaFocus) {
+      return current
+    }
+
+    const next = new URLSearchParams(current)
+    next.set(WORKSPACE_QUOTA_FOCUS_PARAM, quotaFocus)
+    return next
+  }, options)
 }
 
 /** Open or close a notification alert detail via `?notification=`. */
@@ -326,8 +434,15 @@ export function syncWorkspaceNavParam(
 ): void {
   const showLanding = options?.showLanding === true
   const notificationId = options?.notificationId
-  const { showLanding: _showLanding, notificationId: _notificationId, ...navigateOptions } =
-    options ?? {}
+  const quotaFocus = options?.quotaFocus
+  const catalogFocus = options?.catalogFocus
+  const {
+    showLanding: _showLanding,
+    notificationId: _notificationId,
+    quotaFocus: _quotaFocus,
+    catalogFocus: _catalogFocus,
+    ...navigateOptions
+  } = options ?? {}
 
   setSearchParams((current) => {
     const navMatches = current.get('nav') === navId
@@ -335,6 +450,8 @@ export function syncWorkspaceNavParam(
     const hasInstance = current.has(WORKSPACE_INSTANCE_PARAM)
     const hasTenant = current.has(WORKSPACE_ORGANIZATION_PARAM)
     const currentNotification = current.get(WORKSPACE_NOTIFICATION_PARAM)
+    const currentQuotaFocus = current.get(WORKSPACE_QUOTA_FOCUS_PARAM)
+    const currentCatalogFocus = current.get(WORKSPACE_CATALOG_FOCUS_PARAM)
     const action = getWorkspaceActionParam(current)
     const shouldClearItem = showLanding || navId !== 'catalog'
     const shouldClearInstance = showLanding || !isServicesWorkspaceNav(navId)
@@ -349,10 +466,26 @@ export function syncWorkspaceNavParam(
     const shouldClearNotification =
       !shouldSetNotification &&
       (showLanding || !isNotificationsWorkspaceNav(navId) || notificationId === null)
+    const shouldSetQuotaFocus =
+      typeof quotaFocus === 'string' && quotaFocus.length > 0 && isQuotasWorkspaceNav(navId)
+    const shouldClearQuotaFocus =
+      !shouldSetQuotaFocus &&
+      (showLanding || !isQuotasWorkspaceNav(navId) || quotaFocus === null)
+    const shouldSetCatalogFocus =
+      typeof catalogFocus === 'string' && catalogFocus.length > 0 && isCatalogWorkspaceNav(navId)
+    const shouldClearCatalogFocus =
+      !shouldSetCatalogFocus &&
+      (showLanding || !isCatalogWorkspaceNav(navId) || catalogFocus === null)
     const hasAction = Boolean(action)
     const notificationNeedsUpdate = shouldSetNotification
       ? currentNotification !== notificationId
       : shouldClearNotification && Boolean(currentNotification)
+    const quotaFocusNeedsUpdate = shouldSetQuotaFocus
+      ? currentQuotaFocus !== quotaFocus
+      : shouldClearQuotaFocus && Boolean(currentQuotaFocus)
+    const catalogFocusNeedsUpdate = shouldSetCatalogFocus
+      ? currentCatalogFocus !== catalogFocus
+      : shouldClearCatalogFocus && Boolean(currentCatalogFocus)
 
     if (
       navMatches &&
@@ -360,7 +493,9 @@ export function syncWorkspaceNavParam(
       !(shouldClearInstance && hasInstance) &&
       !(shouldClearTenant && hasTenant) &&
       !(shouldClearAction && hasAction) &&
-      !notificationNeedsUpdate
+      !notificationNeedsUpdate &&
+      !quotaFocusNeedsUpdate &&
+      !catalogFocusNeedsUpdate
     ) {
       return current
     }
@@ -383,6 +518,16 @@ export function syncWorkspaceNavParam(
       next.set(WORKSPACE_NOTIFICATION_PARAM, notificationId)
     } else if (shouldClearNotification) {
       next.delete(WORKSPACE_NOTIFICATION_PARAM)
+    }
+    if (shouldSetQuotaFocus) {
+      next.set(WORKSPACE_QUOTA_FOCUS_PARAM, quotaFocus)
+    } else if (shouldClearQuotaFocus) {
+      next.delete(WORKSPACE_QUOTA_FOCUS_PARAM)
+    }
+    if (shouldSetCatalogFocus) {
+      next.set(WORKSPACE_CATALOG_FOCUS_PARAM, catalogFocus)
+    } else if (shouldClearCatalogFocus) {
+      next.delete(WORKSPACE_CATALOG_FOCUS_PARAM)
     }
     return next
   }, navigateOptions)

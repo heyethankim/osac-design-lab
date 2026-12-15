@@ -139,20 +139,63 @@ export const DESIGN_HUB_TOPIC_OPTIONS: Record<string, readonly DesignHubOption[]
         designParamIs(s, WORKSPACE_DESIGN_VM_NO_SERVICE) || !s.get(WORKSPACE_DESIGN_PARAM),
     },
   ],
-  /** Create cluster catalog item → Add-on operators step (unique topic URL). */
+  /** Library → create → provision → provisioned detail for Add-on operators. */
   [TOPIC_ADDON_OPERATORS]: [
     {
+      key: 'provider-admin',
+      label: 'Provider Admin',
+      to: buildProviderWorkspacePath({
+        nav: 'catalog-addon-operators',
+        topic: TOPIC_ADDON_OPERATORS,
+        design: '2',
+      }),
+      isCurrent: (pathname, s) =>
+        pathname.startsWith('/provider/') &&
+        s.get('nav')?.trim() === 'catalog-addon-operators',
+    },
+    {
       key: 'create-cluster',
-      label: 'Create cluster catalog item',
+      label: 'Catalog item creation',
       to: buildProviderCreateCatalogItemPath({
         design: WORKSPACE_DESIGN_VM_NO_SERVICE,
         service: 'cluster',
         step: 'addon-operators',
         topic: TOPIC_ADDON_OPERATORS,
       }),
-      isCurrent: (_p, s) =>
+      isCurrent: (pathname, s) =>
+        pathname.startsWith('/provider/') &&
+        s.get('nav')?.trim() !== 'catalog-addon-operators' &&
         s.get('service')?.trim() === 'cluster' &&
         (s.get('step')?.trim() === 'addon-operators' || !s.get('step')),
+    },
+    {
+      key: 'provision',
+      label: 'Provision',
+      to: buildTenantAdminCatalogPath({
+        topic: TOPIC_ADDON_OPERATORS,
+        design: '2',
+        service: 'cluster',
+      }),
+      isCurrent: (pathname, s) =>
+        pathname.includes('/tenant-admin/') &&
+        s.get('nav')?.trim() === 'catalog' &&
+        s.get('topic')?.trim() === TOPIC_ADDON_OPERATORS,
+    },
+    {
+      key: 'provisioned',
+      label: 'Detail page',
+      to: buildTenantAdminWorkspacePath({
+        nav: 'services-clusters',
+        topic: TOPIC_ADDON_OPERATORS,
+        design: '2',
+        instance: 'ocp-cluster-04',
+      }),
+      isCurrent: (pathname, s) =>
+        pathname.includes('/tenant-admin/') &&
+        s.get('nav')?.trim() === 'services-clusters' &&
+        s.get('topic')?.trim() === TOPIC_ADDON_OPERATORS &&
+        (s.get('instance')?.trim() === 'ocp-cluster-04' ||
+          s.get('instance')?.trim() === 'instance-demo-cluster-04'),
     },
   ],
   // Single design — no hub Design 1/2 tabs.

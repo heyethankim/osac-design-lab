@@ -94,7 +94,13 @@ Rule cards/rows show: name, channel + target, event count, scope, Active/Inactiv
 
 **Primary CTA:** Create notification rule
 
-Demo seed: `platform-capacity-alerts` → `ops@cloud-provider.example` · Entire platform.
+Demo seeds (Entire platform):
+
+| Name | Channel | Target | Events (demo) |
+| --- | --- | --- | --- |
+| `platform-capacity-alerts` | Email | ops@cloud-provider.example | Capacity pool warning, Quota increase requested, Tenant onboarding failed |
+| `platform-health-pager` | Webhook | events.pagerduty.example… | Health alert, Capacity pool warning |
+| `tenant-lifecycle-slack` | Slack | hooks.slack.com… | Tenant onboarding failed, Quota increase requested |
 
 ### Create notification rule (wizard)
 
@@ -139,6 +145,8 @@ Full details page. Scope is **read-only Entire platform** (aligned with create).
 
 Modal fields: Title, Severity (info / warning / critical), Message.  
 Broadcasts appear in Tenant Admin and Tenant User notification drawers (Provider Admin drawer stays ops/capacity-focused and does not mirror tenant inboxes).
+
+Demo seeds: TLS certificate rotation (critical), performance storage tier (info), East region maintenance (warning), H100 capacity arriving (info).
 
 ---
 

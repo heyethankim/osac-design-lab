@@ -42,6 +42,9 @@ export const CLUSTER_NODE_SETS_TEMPLATE_REF_ID = 'cl-node-sets-fc430'
 export const CLUSTER_NODE_SETS_TEMPLATE_NAME = 'standard-cluster-template'
 export const CLUSTER_NODE_SETS_DISPLAY_NAME = 'cluster-node-sets-object'
 export const CLUSTER_NODE_SETS_CATALOG_ITEM_ID = 'cat-node-sets-fc430'
+/** Editable add-on operators offering for Add-on Operators hub → Provision. */
+export const CLUSTER_ADDON_OPERATORS_DISPLAY_NAME = 'cluster-addon-operators'
+export const CLUSTER_ADDON_OPERATORS_CATALOG_ITEM_ID = 'cat-cluster-addon-operators'
 /** Pre-Kubernetes-convention identifiers — matched when migrating stored catalogs. */
 export const LEGACY_CLUSTER_NODE_SETS_TEMPLATE_REF_ID = 'cl_node_sets_fc430'
 export const LEGACY_CLUSTER_NODE_SETS_TEMPLATE_NAME = 'cluster-node-sets-object'
@@ -462,11 +465,17 @@ function buildClusterCatalogSpecRows(
   }
 
   const addonOperators = item.addonOperators ?? []
-  if (addonOperators.length > 0) {
+  const addonOperatorsMode = item.addonOperatorsMode === 'editable' ? 'editable' : 'locked'
+  if (addonOperators.length > 0 || addonOperatorsMode === 'editable') {
     rows.push({
       label: 'Add-on operators',
-      value: addonOperators.map((selection) => getAddonOperatorShortName(selection.operatorId)).join(', '),
-      badge: getAddonOperatorsModeBadge(item.addonOperatorsMode),
+      value:
+        addonOperatorsMode === 'editable'
+          ? 'Select at launch'
+          : addonOperators
+              .map((selection) => getAddonOperatorShortName(selection.operatorId))
+              .join(', '),
+      badge: getAddonOperatorsModeBadge(addonOperatorsMode),
     })
   }
 

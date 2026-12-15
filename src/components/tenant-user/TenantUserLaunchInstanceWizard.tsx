@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeftIcon } from '@patternfly/react-icons/dist/esm/icons/arrow-left-icon'
 import { ArrowRightIcon } from '@patternfly/react-icons/dist/esm/icons/arrow-right-icon'
-import { CheckIcon } from '@patternfly/react-icons/dist/esm/icons/check-icon'
 import { InfoCircleIcon } from '@patternfly/react-icons/dist/esm/icons/info-circle-icon'
 import { LockIcon } from '@patternfly/react-icons/dist/esm/icons/lock-icon'
 import {
   Alert,
-  Card,
   Content,
   DescriptionList,
   DescriptionListDescription,
@@ -30,15 +28,25 @@ import {
   Modal,
   ModalVariant,
   Button,
-  Spinner,
   TextArea,
   TextInput,
   Title,
   Wizard,
+  WizardFooter,
   WizardHeader,
   WizardStep,
+  useWizardContext,
 } from '@patternfly/react-core'
 import { PlusIcon } from '@patternfly/react-icons/dist/esm/icons/plus-icon'
+import {
+  buildClusterLaunchAddonHeaderCard,
+  ClusterLaunchAddonOperatorsStep,
+} from './ClusterLaunchAddonOperatorsStep'
+import {
+  getAddonOperatorShortName,
+  resolveTemplateAddonOperatorSelections,
+  type ClusterAddonOperatorCategory,
+} from '../../catalog/clusterAddonOperators'
 import type { RegisteredOrganization } from '../../providerAdmin/organizations'
 import type { ProviderCatalogDraft } from '../../providerSetup/storage'
 import type { CatalogServiceId } from '../../providerSetup/templateDemo'
@@ -60,6 +68,8 @@ import {
   getCatalogClusterVersionLifecycleMeta,
   getCatalogClusterVersionModeLabel,
   getCatalogClusterVersionOptions,
+  getCatalogAddonOperatorsModeLabel,
+  resolveCatalogAddonOperatorsMode,
   getCatalogDiskImageOptions,
   getCatalogHardwareOsModeLabel,
   getCatalogInstanceTypeOptions,
@@ -92,15 +102,11 @@ import {
   isClusterNodeTopologyStepValid,
   BAREMETAL_LAUNCH_INSTANCE_DEMO,
   CLUSTER_LAUNCH_INSTANCE_DEMO,
-  LAUNCH_INSTANCE_BOOT_LOG_STEP_MS,
-  LAUNCH_INSTANCE_PROVISIONING_SETTLE_MS,
   LAUNCH_INSTANCE_WIZARD_DEMO,
-  PROVISIONING_BOOT_LOG_STEPS,
   VM_LAUNCH_INSTANCE_DEMO,
   parseVmLaunchInstanceTypeOption,
   type LaunchInstanceWizardForm,
   type LaunchInstanceWizardStepId,
-  type ProvisioningBootLogStatus,
 } from '../../tenantUser/launchInstanceWizard'
 import {
   formatLaunchInstanceNetworkLabel,
@@ -163,7 +169,9 @@ type TenantUserLaunchInstanceWizardProps = {
   onClose: () => void
   onBackToCatalogItem?: () => void
   onProvisioningStarted: (instance: TenantInstance) => void
+  /** Confirm navigates here: open instance detail while provisioning continues. */
   onDismissDuringProvisioning: (instanceId: string, serviceId: CatalogServiceId) => void
+  /** @deprecated Confirm navigates via onDismissDuringProvisioning; kept for call-site compat. */
   onWizardFinished: (instanceId: string, serviceId: CatalogServiceId) => void
   /**
    * When true, networking pickers use menu dropdowns with inline Create modals
@@ -180,21 +188,6 @@ function resolveInitialLaunchProjectId(
     return initialProjectId
   }
   return projects[0]?.id ?? ''
-}
-
-function getBootLogStatus(
-  stepIndex: number,
-  activeIndex: number,
-): ProvisioningBootLogStatus {
-  if (stepIndex < activeIndex) {
-    return 'completed'
-  }
-
-  if (stepIndex === activeIndex) {
-    return 'in-progress'
-  }
-
-  return 'pending'
 }
 
 function getCatalogOptionLabel(name: string, detail: string): string {
@@ -220,9 +213,10 @@ export function TenantUserLaunchInstanceWizard({
   onBackToCatalogItem,
   onProvisioningStarted,
   onDismissDuringProvisioning,
-  onWizardFinished,
+  onWizardFinished: _onWizardFinished,
   canManageNetworkObjects = false,
 }: TenantUserLaunchInstanceWizardProps) {
+  void _onWizardFinished
   const [networkInventoryRevision, setNetworkInventoryRevision] = useState(0)
   const [openNetworkMenuKind, setOpenNetworkMenuKind] =
     useState<LaunchNetworkFieldKind | null>(null)
@@ -404,6 +398,10 @@ export function TenantUserLaunchInstanceWizard({
   const clusterInfrastructureNetworkingLede = canManageNetworkObjects
     ? CLUSTER_LAUNCH_INSTANCE_DEMO.infrastructureNetworkingAdminLede
     : CLUSTER_LAUNCH_INSTANCE_DEMO.infrastructureNetworkingLede
+  const addonOperatorsMode = resolveCatalogAddonOperatorsMode(
+    catalogDraft?.addonOperatorsMode ?? catalogItem.addonOperatorsMode,
+  )
+  const isAddonOperatorsEditable = addonOperatorsMode === 'editable'
   const wizardSteps = useMemo(
     () =>
       getLaunchInstanceWizardSteps({
@@ -411,12 +409,17 @@ export function TenantUserLaunchInstanceWizard({
         serviceId: catalogItem.serviceId,
         bareMetalHardwareEditable: isBareMetalHardwareEditable,
         bareMetalOsEditable: isBareMetalOsEditable,
+        addonOperatorsModeLabel: isClusterCatalogItem
+          ? getCatalogAddonOperatorsModeLabel(addonOperatorsMode)
+          : undefined,
       }),
     [
       catalogItem.serviceId,
+      isClusterCatalogItem,
       isBareMetalHardwareEditable,
       isBareMetalOsEditable,
       includeNetworkingStep,
+      addonOperatorsMode,
     ],
   )
 
@@ -491,7 +494,11 @@ export function TenantUserLaunchInstanceWizard({
   )
 
   /** Prefer launch form selections so Pre-configured stays in sync with Review. */
-  const launchCatalogSummaryRows = useMemo(() => {
+  const launchCatalogSummaryRows = useMemo((): Array<{
+    label: string
+    value: string
+    detail?: string
+  }> => {
     if (isBareMetalCatalogItem) {
       const rows = resolveBaremetalCatalogCardSpecRows({
         templateRefId: catalogItem.templateRefId,
@@ -511,6 +518,28 @@ export function TenantUserLaunchInstanceWizard({
       }
     }
 
+    if (isClusterCatalogItem && catalogDetailSpecRows.length > 0) {
+      const baseRows = catalogDetailSpecRows
+        .filter((row) => row.label !== 'Size')
+        .slice(0, 4)
+        .map((row) => ({
+          label: row.label,
+          value: row.value,
+          detail: undefined as string | undefined,
+        }))
+      const addonCard = buildClusterLaunchAddonHeaderCard(
+        catalogDraft?.addonOperators ?? catalogItem.addonOperators,
+      )
+      return [
+        ...baseRows,
+        {
+          label: addonCard.label,
+          value: addonCard.value,
+          detail: addonCard.detail || undefined,
+        },
+      ]
+    }
+
     if (catalogDetailSpecRows.length > 0) {
       return catalogDetailSpecRows
         .filter((row) => row.label !== 'Size')
@@ -525,6 +554,8 @@ export function TenantUserLaunchInstanceWizard({
     ].filter((row) => row.value.trim().length > 0 && row.value !== '—')
   }, [
     isBareMetalCatalogItem,
+    isClusterCatalogItem,
+    catalogDraft?.addonOperators,
     catalogItem.templateRefId,
     catalogItem.templateName,
     catalogItem.instanceTypeId,
@@ -533,6 +564,7 @@ export function TenantUserLaunchInstanceWizard({
     catalogItem.diskImageLabel,
     catalogItem.hardwareOsMode,
     catalogItem.osImageMode,
+    catalogItem.addonOperators,
     catalogItem.cpu,
     catalogItem.ram,
     catalogItem.gpu,
@@ -576,16 +608,50 @@ export function TenantUserLaunchInstanceWizard({
   const [activeStepId, setActiveStepId] = useState<LaunchInstanceWizardStepId>(
     usesGeneralFirstStep ? 'general' : 'configure',
   )
-  const [activeBootLogIndex, setActiveBootLogIndex] = useState(0)
-  const [isProvisioningComplete, setIsProvisioningComplete] = useState(false)
-  const provisioningStartedRef = useRef(false)
-  const provisioningInstanceIdRef = useRef<string | null>(null)
-  const isOpenRef = useRef(isOpen)
+  const [deselectedOptionalTemplateOperatorIds, setDeselectedOptionalTemplateOperatorIds] =
+    useState<string[]>([])
+  const [addonOperatorFilterQuery, setAddonOperatorFilterQuery] = useState('')
+  const [addonOperatorCategory, setAddonOperatorCategory] =
+    useState<ClusterAddonOperatorCategory>('All Categories')
+  const templateAddonSelections = useMemo(
+    () =>
+      resolveTemplateAddonOperatorSelections(
+        catalogDraft?.addonOperators ?? catalogItem.addonOperators,
+        {
+          fallbackToDemo: !(catalogDraft?.addonOperators ?? catalogItem.addonOperators)
+            ?.length,
+        },
+      ),
+    [catalogDraft?.addonOperators, catalogItem.addonOperators],
+  )
+
+  useEffect(() => {
+    if (isAddonOperatorsEditable) {
+      return
+    }
+    setDeselectedOptionalTemplateOperatorIds([])
+    setForm((current) =>
+      current.userAddonOperatorIds.length === 0
+        ? current
+        : { ...current, userAddonOperatorIds: [] },
+    )
+  }, [isAddonOperatorsEditable])
+  const [isConfirmLoading, setIsConfirmLoading] = useState(false)
+  const confirmStartedRef = useRef(false)
+  const confirmNavigateTimeoutRef = useRef<number | null>(null)
   const onProvisioningStartedRef = useRef(onProvisioningStarted)
-  const onWizardFinishedRef = useRef(onWizardFinished)
+  const onGoToProvisioningInstanceRef = useRef(onDismissDuringProvisioning)
 
   onProvisioningStartedRef.current = onProvisioningStarted
-  onWizardFinishedRef.current = onWizardFinished
+  onGoToProvisioningInstanceRef.current = onDismissDuringProvisioning
+
+  useEffect(() => {
+    return () => {
+      if (confirmNavigateTimeoutRef.current !== null) {
+        window.clearTimeout(confirmNavigateTimeoutRef.current)
+      }
+    }
+  }, [])
 
   const activeStepDescription =
     wizardSteps.find((step) => step.id === activeStepId)?.description ?? ''
@@ -640,23 +706,15 @@ export function TenantUserLaunchInstanceWizard({
     setOpenNetworkMenuKind(null)
     setNetworkCreateKind(null)
     setIsCreateProjectWizardOpen(false)
+    setDeselectedOptionalTemplateOperatorIds([])
+    setAddonOperatorFilterQuery('')
+    setAddonOperatorCategory('All Categories')
     setActiveStepId(usesGeneralFirstStep ? 'general' : 'configure')
-    setActiveBootLogIndex(0)
-    setIsProvisioningComplete(false)
-    provisioningStartedRef.current = false
-    provisioningInstanceIdRef.current = null
+    confirmStartedRef.current = false
+    setIsConfirmLoading(false)
   }
 
   const handleClose = () => {
-    const provisioningId = provisioningInstanceIdRef.current
-    // Any close after provisioning has started should land on Services.
-    if (provisioningId) {
-      onDismissDuringProvisioning(provisioningId, catalogItem.serviceId)
-      resetWizard()
-      onClose()
-      return
-    }
-
     resetWizard()
     onClose()
   }
@@ -680,16 +738,8 @@ export function TenantUserLaunchInstanceWizard({
   })
 
   const requestClose = () => {
-    if (provisioningInstanceIdRef.current) {
-      handleClose()
-      return
-    }
     showLeaveConfirm()
   }
-
-  useEffect(() => {
-    isOpenRef.current = isOpen
-  }, [isOpen])
 
   useEffect(() => {
     if (!isOpen) {
@@ -721,6 +771,9 @@ export function TenantUserLaunchInstanceWizard({
     setOpenNetworkMenuKind(null)
     setNetworkCreateKind(null)
     setIsCreateProjectWizardOpen(false)
+    setDeselectedOptionalTemplateOperatorIds([])
+    setAddonOperatorFilterQuery('')
+    setAddonOperatorCategory('All Categories')
     setActiveStepId(usesGeneralFirstStep ? 'general' : 'configure')
   }, [
     isOpen,
@@ -742,12 +795,17 @@ export function TenantUserLaunchInstanceWizard({
     tenantSlug,
   ])
 
-  useEffect(() => {
-    if (!isOpen || activeStepId !== 'provisioning' || provisioningStartedRef.current) {
+  const handleConfirmStartProvisioning = (
+    event?: { preventDefault?: () => void; stopPropagation?: () => void },
+  ) => {
+    event?.preventDefault?.()
+    event?.stopPropagation?.()
+
+    if (confirmStartedRef.current) {
       return
     }
-
-    provisioningStartedRef.current = true
+    confirmStartedRef.current = true
+    setIsConfirmLoading(true)
 
     const detailSpecRows = catalogDetailSpecRows
     const vmInstanceTypeParts = isVmCatalogItem
@@ -856,6 +914,17 @@ export function TenantUserLaunchInstanceWizard({
             releaseImage: form.releaseImage.trim(),
             podCidr: form.podCidr.trim(),
             serviceCidr: form.serviceCidr.trim(),
+            addonOperatorIds: [
+              ...templateAddonSelections
+                .filter(
+                  (selection) =>
+                    !isAddonOperatorsEditable ||
+                    selection.mode === 'mandatory' ||
+                    !deselectedOptionalTemplateOperatorIds.includes(selection.operatorId),
+                )
+                .map((selection) => selection.operatorId),
+              ...(isAddonOperatorsEditable ? form.userAddonOperatorIds : []),
+            ].filter((operatorId, index, all) => all.indexOf(operatorId) === index),
             catalogShortName: 'ocp-small',
             creator: 'Alex Johnson',
             upgradeStatus: 'up-to-date',
@@ -895,40 +964,16 @@ export function TenantUserLaunchInstanceWizard({
       provisionedAt: null,
     }
 
-    provisioningInstanceIdRef.current = instance.id
     onProvisioningStartedRef.current(instance)
 
-    const totalSteps = PROVISIONING_BOOT_LOG_STEPS.length
-    let stepIndex = 0
-    let settleTimeoutId: number | undefined
-
-    const intervalId = window.setInterval(() => {
-      stepIndex += 1
-      setActiveBootLogIndex(stepIndex)
-
-      if (stepIndex >= totalSteps) {
-        window.clearInterval(intervalId)
-        setIsProvisioningComplete(true)
-
-        settleTimeoutId = window.setTimeout(() => {
-          const instanceId = provisioningInstanceIdRef.current
-          if (isOpenRef.current && instanceId) {
-            onWizardFinishedRef.current(instanceId, catalogItem.serviceId)
-            resetWizard()
-          }
-        }, LAUNCH_INSTANCE_PROVISIONING_SETTLE_MS)
-      }
-    }, LAUNCH_INSTANCE_BOOT_LOG_STEP_MS)
-
-    return () => {
-      window.clearInterval(intervalId)
-      if (settleTimeoutId !== undefined) {
-        window.clearTimeout(settleTimeoutId)
-      }
+    if (confirmNavigateTimeoutRef.current !== null) {
+      window.clearTimeout(confirmNavigateTimeoutRef.current)
     }
-    // Intentionally start once when entering provisioning; callbacks via refs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- provisioning snapshot
-  }, [isOpen, activeStepId])
+    confirmNavigateTimeoutRef.current = window.setTimeout(() => {
+      confirmNavigateTimeoutRef.current = null
+      onGoToProvisioningInstanceRef.current(instance.id, catalogItem.serviceId)
+    }, LAUNCH_INSTANCE_WIZARD_DEMO.confirmProvisioningTransitionMs)
+  }
 
   const updateNetworkSelection = (
     kind: LaunchNetworkFieldView['kind'],
@@ -1286,7 +1331,7 @@ export function TenantUserLaunchInstanceWizard({
 
         <div
           className={`tenant-user-launch-wizard__preconfigured-grid${
-            includeAssignedNetwork
+            includeAssignedNetwork || launchCatalogSummaryRows.length >= 5
               ? ' tenant-user-launch-wizard__preconfigured-grid--with-network'
               : ''
           }`}
@@ -1299,6 +1344,14 @@ export function TenantUserLaunchInstanceWizard({
               <Content component="p" className="tenant-user-launch-wizard__preconfigured-value">
                 {row.value}
               </Content>
+              {'detail' in row && typeof row.detail === 'string' && row.detail ? (
+                <Content
+                  component="p"
+                  className="tenant-user-launch-wizard__preconfigured-detail"
+                >
+                  {row.detail}
+                </Content>
+              ) : null}
             </div>
           ))}
           {includeAssignedNetwork ? (
@@ -2387,6 +2440,20 @@ export function TenantUserLaunchInstanceWizard({
       }
 
       if (isClusterCatalogItem) {
+        const templateOperatorNames = templateAddonSelections
+          .filter(
+            (selection) =>
+              !isAddonOperatorsEditable ||
+              selection.mode === 'mandatory' ||
+              !deselectedOptionalTemplateOperatorIds.includes(selection.operatorId),
+          )
+          .map((selection) => getAddonOperatorShortName(selection.operatorId))
+        const userOperatorNames = isAddonOperatorsEditable
+          ? form.userAddonOperatorIds.map((operatorId) =>
+              getAddonOperatorShortName(operatorId),
+            )
+          : []
+
         return [
           renderReviewRow(
             'Cluster version',
@@ -2404,6 +2471,22 @@ export function TenantUserLaunchInstanceWizard({
           ...renderPlacementNetworkingRows(),
           renderReviewRow('Pod CIDR', form.podCidr.trim() || '—'),
           renderReviewRow('Service CIDR', form.serviceCidr.trim() || '—'),
+          renderReviewRow(
+            'Included operators',
+            templateOperatorNames.length > 0 ? templateOperatorNames.join(', ') : 'None',
+          ),
+          ...(isAddonOperatorsEditable
+            ? [
+                renderReviewRow(
+                  'Additional operators',
+                  userOperatorNames.length > 0 ? userOperatorNames.join(', ') : 'None',
+                ),
+              ]
+            : []),
+          renderReviewRow(
+            'Add-on operators note',
+            'Operators will be deployed and verified during cluster initialization.',
+          ),
         ]
       }
 
@@ -2454,87 +2537,6 @@ export function TenantUserLaunchInstanceWizard({
     )
   }
 
-  const renderProvisioningStep = () => (
-    <div className="tenant-user-launch-wizard__step tenant-user-launch-wizard__step--provisioning">
-      <Content component="h2" className="tenant-user-launch-wizard__step-title">
-        {LAUNCH_INSTANCE_WIZARD_DEMO.provisioningTitle}
-      </Content>
-      <Content component="p" className="tenant-user-launch-wizard__step-lede">
-        {LAUNCH_INSTANCE_WIZARD_DEMO.provisioningLede}
-      </Content>
-
-      <Alert
-        variant="info"
-        isInline
-        title="You can close this wizard anytime"
-        className="tenant-user-launch-wizard__provisioning-alert"
-        customIcon={<InfoCircleIcon />}
-      >
-        <Content component="p">
-          Provisioning will continue in the background—check status under{' '}
-          {isClusterCatalogItem
-            ? 'Clusters'
-            : isVmCatalogItem
-              ? 'Virtual machines'
-              : isBareMetalCatalogItem
-                ? 'Bare metal'
-                : catalogItem.serviceId === 'models'
-                  ? 'Models'
-                  : 'Services'}
-          .
-        </Content>
-      </Alert>
-
-      <Card className="tenant-user-launch-wizard__boot-log">
-        <Flex
-          alignItems={{ default: 'alignItemsCenter' }}
-          justifyContent={{ default: 'justifyContentSpaceBetween' }}
-          className="tenant-user-launch-wizard__boot-log-header"
-        >
-          <FlexItem>
-            <Content component="p" className="tenant-user-launch-wizard__boot-log-title">
-              Boot log ·{' '}
-              {isVmCatalogItem || isBareMetalCatalogItem || isClusterCatalogItem
-                ? formatTenantInstanceName(form.instanceName.trim())
-                : form.instanceName.trim()}
-            </Content>
-          </FlexItem>
-          <FlexItem>
-            <Content component="p" className="tenant-user-launch-wizard__boot-log-remaining">
-              {LAUNCH_INSTANCE_WIZARD_DEMO.bootLogRemaining}
-            </Content>
-          </FlexItem>
-        </Flex>
-
-        <ul className="tenant-user-launch-wizard__boot-log-list">
-          {PROVISIONING_BOOT_LOG_STEPS.map((step, index) => {
-            const status = getBootLogStatus(index, activeBootLogIndex)
-
-            return (
-              <li
-                key={step.id}
-                className={`tenant-user-launch-wizard__boot-log-item tenant-user-launch-wizard__boot-log-item--${status}`}
-              >
-                {status === 'completed' ? (
-                  <CheckIcon aria-hidden />
-                ) : status === 'in-progress' ? (
-                  <Spinner
-                    size="sm"
-                    className="tenant-user-launch-wizard__boot-log-spinner"
-                    aria-label="Step in progress"
-                  />
-                ) : (
-                  <span className="tenant-user-launch-wizard__boot-log-bullet" aria-hidden />
-                )}
-                <span>{step.label}</span>
-              </li>
-            )
-          })}
-        </ul>
-      </Card>
-    </div>
-  )
-
   const renderStepContent = (stepId: LaunchInstanceWizardStepId) => {
     if (isClusterCatalogItem) {
       switch (stepId) {
@@ -2553,10 +2555,28 @@ export function TenantUserLaunchInstanceWizard({
           )
         case 'networking':
           return renderClusterNetworkingStep()
+        case 'addon-operators':
+          return (
+            <ClusterLaunchAddonOperatorsStep
+              clusterVersionId={
+                form.clusterVersionId || catalogClusterVersion || latestClusterVersionId
+              }
+              accessMode={addonOperatorsMode}
+              templateSelections={templateAddonSelections}
+              deselectedOptionalTemplateIds={deselectedOptionalTemplateOperatorIds}
+              onDeselectedOptionalTemplateIdsChange={setDeselectedOptionalTemplateOperatorIds}
+              userAddonOperatorIds={form.userAddonOperatorIds}
+              onUserAddonOperatorIdsChange={(next) =>
+                setForm((current) => ({ ...current, userAddonOperatorIds: next }))
+              }
+              filterQuery={addonOperatorFilterQuery}
+              onFilterQueryChange={setAddonOperatorFilterQuery}
+              category={addonOperatorCategory}
+              onCategoryChange={setAddonOperatorCategory}
+            />
+          )
         case 'review':
           return renderReviewStep()
-        case 'provisioning':
-          return renderProvisioningStep()
         default:
           return null
       }
@@ -2572,8 +2592,6 @@ export function TenantUserLaunchInstanceWizard({
           return renderVmNetworkingStep()
         case 'review':
           return renderReviewStep()
-        case 'provisioning':
-          return renderProvisioningStep()
         default:
           return null
       }
@@ -2598,8 +2616,6 @@ export function TenantUserLaunchInstanceWizard({
           return renderBareMetalNetworkingStep()
         case 'review':
           return renderReviewStep()
-        case 'provisioning':
-          return renderProvisioningStep()
         default:
           return null
       }
@@ -2612,133 +2628,119 @@ export function TenantUserLaunchInstanceWizard({
         return renderNetworkingStep()
       case 'review':
         return renderReviewStep()
-      case 'provisioning':
-        return renderProvisioningStep()
       default:
         return null
     }
   }
 
+  /** Custom footer so Confirm is not swallowed by Wizard goToNextStep/onSave. */
+  const reviewConfirmFooter = (isNextDisabled: boolean) => {
+    function ReviewConfirmFooter() {
+      const { activeStep, goToPrevStep } = useWizardContext()
+      if (!activeStep) {
+        return null
+      }
+      return (
+        <WizardFooter
+          activeStep={activeStep}
+          onBack={goToPrevStep}
+          onClose={requestClose}
+          isCancelHidden
+          isBackDisabled={isConfirmLoading}
+          isNextDisabled={isNextDisabled || isConfirmLoading}
+          nextButtonText={
+            isConfirmLoading
+              ? LAUNCH_INSTANCE_WIZARD_DEMO.confirmProvisioningLoadingLabel
+              : LAUNCH_INSTANCE_WIZARD_DEMO.confirmProvisioningLabel
+          }
+          nextButtonProps={{
+            isLoading: isConfirmLoading,
+            spinnerAriaValueText:
+              LAUNCH_INSTANCE_WIZARD_DEMO.confirmProvisioningLoadingLabel,
+          }}
+          onNext={handleConfirmStartProvisioning}
+        />
+      )
+    }
+    return <ReviewConfirmFooter />
+  }
+
   const clusterStepFooter = (stepId: LaunchInstanceWizardStepId) => {
-    if (
-      stepId === 'general' ||
-      stepId === 'cluster-version' ||
-      stepId === 'node-topology' ||
-      stepId === 'configure' ||
-      stepId === 'networking' ||
-      stepId === 'review'
-    ) {
-      const isNextDisabled =
-        stepId === 'general'
-          ? !isClusterGeneralStepValid(form) || !isProjectSelectionValid
-          : stepId === 'cluster-version'
-            ? !isClusterVersionStepValid(form)
-            : stepId === 'node-topology' || stepId === 'configure'
-              ? !isClusterNodeTopologyStepValid(form) ||
-                (stepId === 'configure' && !isClusterVersionStepValid(form))
-              : stepId === 'networking'
-                ? !isClusterNetworkingStepValid(form)
+    const isNextDisabled =
+      stepId === 'general'
+        ? !isClusterGeneralStepValid(form) || !isProjectSelectionValid
+        : stepId === 'cluster-version'
+          ? !isClusterVersionStepValid(form)
+          : stepId === 'node-topology' || stepId === 'configure'
+            ? !isClusterNodeTopologyStepValid(form) ||
+              (stepId === 'configure' && !isClusterVersionStepValid(form))
+            : stepId === 'networking'
+              ? !isClusterNetworkingStepValid(form)
+              : stepId === 'addon-operators'
+                ? false
                 : false
 
-      return {
-        isNextDisabled,
-        nextButtonText:
-          stepId === 'review' ? LAUNCH_INSTANCE_WIZARD_DEMO.confirmProvisioningLabel : 'Next',
-        backButtonText: 'Back',
-        ...(stepId === 'general' ? { isBackDisabled: true } : {}),
-        ...(stepId === 'review' ? { isCancelHidden: true } : {}),
-      }
-    }
-
     return {
-      isCancelHidden: false,
-      cancelButtonText: LAUNCH_INSTANCE_WIZARD_DEMO.closeWhileProvisioningLabel,
-      isBackHidden: true,
-      isNextDisabled: true,
-      nextButtonText: isProvisioningComplete ? 'Complete' : 'Provisioning…',
-      onClose: handleClose,
+      isNextDisabled,
+      nextButtonText: 'Next',
+      backButtonText: 'Back',
+      ...(stepId === 'general' ? { isBackDisabled: true } : {}),
     }
   }
 
   const vmStepFooter = (stepId: LaunchInstanceWizardStepId) => {
-    if (
-      stepId === 'general' ||
-      stepId === 'configure' ||
-      stepId === 'networking' ||
-      stepId === 'review'
-    ) {
-      const isNextDisabled =
-        stepId === 'general'
-          ? !isVmGeneralStepValid(form) || !isProjectSelectionValid
-          : stepId === 'configure'
-            ? !isVmConfigureStepValid(form)
-            : stepId === 'networking'
-              ? !isVmNetworkingStepValid(form)
-              : false
-
-      return {
-        isNextDisabled,
-        nextButtonText:
-          stepId === 'review' ? LAUNCH_INSTANCE_WIZARD_DEMO.confirmProvisioningLabel : 'Next',
-        backButtonText: 'Back',
-        ...(stepId === 'general' ? { isBackDisabled: true } : {}),
-        ...(stepId === 'review' ? { isCancelHidden: true } : {}),
-      }
-    }
+    const isNextDisabled =
+      stepId === 'general'
+        ? !isVmGeneralStepValid(form) || !isProjectSelectionValid
+        : stepId === 'configure'
+          ? !isVmConfigureStepValid(form)
+          : stepId === 'networking'
+            ? !isVmNetworkingStepValid(form)
+            : false
 
     return {
-      isCancelHidden: false,
-      cancelButtonText: LAUNCH_INSTANCE_WIZARD_DEMO.closeWhileProvisioningLabel,
-      isBackHidden: true,
-      isNextDisabled: true,
-      nextButtonText: isProvisioningComplete ? 'Complete' : 'Provisioning…',
-      onClose: handleClose,
+      isNextDisabled,
+      nextButtonText: 'Next',
+      backButtonText: 'Back',
+      ...(stepId === 'general' ? { isBackDisabled: true } : {}),
     }
   }
 
   const bareMetalStepFooter = (stepId: LaunchInstanceWizardStepId) => {
-    if (
-      stepId === 'general' ||
-      stepId === 'hardware' ||
-      stepId === 'os' ||
-      stepId === 'configure' ||
-      stepId === 'networking' ||
-      stepId === 'review'
-    ) {
-      const isNextDisabled =
-        stepId === 'general'
-          ? !isBareMetalGeneralStepValid(form) || !isProjectSelectionValid
-          : stepId === 'hardware'
-            ? !isBareMetalHardwareStepValid(form)
-            : stepId === 'os'
-              ? !isBareMetalOsStepValid(form)
-              : stepId === 'configure'
-                ? !isBareMetalHardwareOsStepValid(form)
-                : stepId === 'networking'
-                  ? !isVmNetworkingStepValid(form)
-                  : false
-
-      return {
-        isNextDisabled,
-        nextButtonText:
-          stepId === 'review' ? LAUNCH_INSTANCE_WIZARD_DEMO.confirmProvisioningLabel : 'Next',
-        backButtonText: 'Back',
-        ...(stepId === 'general' ? { isBackDisabled: true } : {}),
-        ...(stepId === 'review' ? { isCancelHidden: true } : {}),
-      }
-    }
+    const isNextDisabled =
+      stepId === 'general'
+        ? !isBareMetalGeneralStepValid(form) || !isProjectSelectionValid
+        : stepId === 'hardware'
+          ? !isBareMetalHardwareStepValid(form)
+          : stepId === 'os'
+            ? !isBareMetalOsStepValid(form)
+            : stepId === 'configure'
+              ? !isBareMetalHardwareOsStepValid(form)
+              : stepId === 'networking'
+                ? !isVmNetworkingStepValid(form)
+                : false
 
     return {
-      isCancelHidden: false,
-      cancelButtonText: LAUNCH_INSTANCE_WIZARD_DEMO.closeWhileProvisioningLabel,
-      isBackHidden: true,
-      isNextDisabled: true,
-      nextButtonText: isProvisioningComplete ? 'Complete' : 'Provisioning…',
-      onClose: handleClose,
+      isNextDisabled,
+      nextButtonText: 'Next',
+      backButtonText: 'Back',
+      ...(stepId === 'general' ? { isBackDisabled: true } : {}),
     }
   }
 
   const getStepFooter = (stepId: LaunchInstanceWizardStepId) => {
+    if (stepId === 'review') {
+      if (isClusterCatalogItem) {
+        return reviewConfirmFooter(!isClusterNetworkingStepValid(form))
+      }
+      if (isVmCatalogItem || isBareMetalCatalogItem) {
+        return reviewConfirmFooter(!isVmNetworkingStepValid(form))
+      }
+      return reviewConfirmFooter(
+        !isInstanceNameValid(form.instanceName) || !form.sshPublicKey.trim(),
+      )
+    }
+
     if (isClusterCatalogItem) {
       return wrapStepFooter(clusterStepFooter(stepId))
     }
@@ -2751,58 +2753,29 @@ export function TenantUserLaunchInstanceWizard({
       return wrapStepFooter(bareMetalStepFooter(stepId))
     }
 
-    if (stepId === 'configure' || stepId === 'networking') {
-      return wrapStepFooter({
-        isNextDisabled:
-          stepId === 'configure'
-            ? !isInstanceNameValid(form.instanceName) ||
-              !form.sshPublicKey.trim() ||
-              !isProjectSelectionValid
-            : false,
-        nextButtonText: (
-          <span className="tenant-user-launch-wizard__footer-label">
-            <span>Continue</span>
-            <ArrowRightIcon aria-hidden />
-          </span>
-        ),
-        ...(stepId === 'networking'
-          ? {
-              backButtonText: (
-                <span className="tenant-user-launch-wizard__footer-label">
-                  <ArrowLeftIcon aria-hidden />
-                  <span>Back</span>
-                </span>
-              ),
-            }
-          : {}),
-      })
-    }
-
-    if (stepId === 'review') {
-      return wrapStepFooter({
-        isCancelHidden: true,
-        backButtonText: (
-          <span className="tenant-user-launch-wizard__footer-label">
-            <ArrowLeftIcon aria-hidden />
-            <span>Back</span>
-          </span>
-        ),
-        nextButtonText: (
-          <span className="tenant-user-launch-wizard__footer-label">
-            <span>{LAUNCH_INSTANCE_WIZARD_DEMO.confirmProvisioningLabel}</span>
-            <ArrowRightIcon aria-hidden />
-          </span>
-        ),
-      })
-    }
-
     return wrapStepFooter({
-      isCancelHidden: false,
-      cancelButtonText: LAUNCH_INSTANCE_WIZARD_DEMO.closeWhileProvisioningLabel,
-      isBackHidden: true,
-      isNextDisabled: true,
-      nextButtonText: isProvisioningComplete ? 'Complete' : 'Provisioning…',
-      onClose: handleClose,
+      isNextDisabled:
+        stepId === 'configure'
+          ? !isInstanceNameValid(form.instanceName) ||
+            !form.sshPublicKey.trim() ||
+            !isProjectSelectionValid
+          : false,
+      nextButtonText: (
+        <span className="tenant-user-launch-wizard__footer-label">
+          <span>Continue</span>
+          <ArrowRightIcon aria-hidden />
+        </span>
+      ),
+      ...(stepId === 'networking'
+        ? {
+            backButtonText: (
+              <span className="tenant-user-launch-wizard__footer-label">
+                <ArrowLeftIcon aria-hidden />
+                <span>Back</span>
+              </span>
+            ),
+          }
+        : {}),
     })
   }
 
@@ -2826,6 +2799,7 @@ export function TenantUserLaunchInstanceWizard({
       height={isPage ? '100%' : '40rem'}
       isPlain={isPage}
       onClose={isPage ? undefined : requestClose}
+      onSave={handleConfirmStartProvisioning}
       onStepChange={(_event, currentStep) => {
         const stepId = String(currentStep?.id ?? '').replace('launch-instance-step-', '')
         if (
@@ -2836,8 +2810,8 @@ export function TenantUserLaunchInstanceWizard({
           stepId === 'cluster-version' ||
           stepId === 'node-topology' ||
           stepId === 'networking' ||
-          stepId === 'review' ||
-          stepId === 'provisioning'
+          stepId === 'addon-operators' ||
+          stepId === 'review'
         ) {
           setActiveStepId(stepId)
         }

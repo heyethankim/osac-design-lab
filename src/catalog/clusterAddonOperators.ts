@@ -93,6 +93,8 @@ export const CLUSTER_ADDON_OPERATORS: ReadonlyArray<ClusterAddonOperatorDefiniti
     dependencyNote: 'Node Feature Discovery (Auto-bundled)',
     requirementNote: 'NVIDIA GPU-capable worker nodes',
     vendor: 'NVIDIA',
+    minOpenShiftMinor: 16,
+    maxOpenShiftMinor: 21,
   },
   {
     id: 'node-feature-discovery',
@@ -104,6 +106,8 @@ export const CLUSTER_ADDON_OPERATORS: ReadonlyArray<ClusterAddonOperatorDefiniti
     dependencyNote: 'None',
     requirementNote: 'Cluster-admin to label nodes',
     vendor: 'Red Hat',
+    minOpenShiftMinor: 12,
+    maxOpenShiftMinor: 21,
   },
   {
     id: 'openshift-data-foundation',
@@ -116,6 +120,8 @@ export const CLUSTER_ADDON_OPERATORS: ReadonlyArray<ClusterAddonOperatorDefiniti
     dependencyNote: 'Local Storage Operator (recommended)',
     requirementNote: 'Min. 3 worker nodes',
     vendor: 'Red Hat',
+    minOpenShiftMinor: 14,
+    maxOpenShiftMinor: 21,
   },
   {
     id: 'openshift-service-mesh',
@@ -138,6 +144,8 @@ export const CLUSTER_ADDON_OPERATORS: ReadonlyArray<ClusterAddonOperatorDefiniti
     dependencyNote: 'None',
     requirementNote: 'Control plane capacity for sidecar injection',
     vendor: 'Red Hat',
+    minOpenShiftMinor: 16,
+    maxOpenShiftMinor: 21,
   },
   {
     id: 'openshift-ai',
@@ -159,6 +167,7 @@ export const CLUSTER_ADDON_OPERATORS: ReadonlyArray<ClusterAddonOperatorDefiniti
     /** Version gate is owned by maxOpenShiftMinor (shown only when incompatible). */
     requirementNote: '',
     vendor: 'Red Hat',
+    minOpenShiftMinor: 16,
     /** Prototype: incompatible with OpenShift 4.19+ (requires 4.18 or earlier). */
     maxOpenShiftMinor: 18,
   },
@@ -184,6 +193,8 @@ export const CLUSTER_ADDON_OPERATORS: ReadonlyArray<ClusterAddonOperatorDefiniti
     dependencyNote: 'None',
     requirementNote: 'Hub cluster with multi-cluster capacity',
     vendor: 'Red Hat',
+    minOpenShiftMinor: 16,
+    maxOpenShiftMinor: 21,
   },
   {
     id: 'advanced-cluster-security',
@@ -207,6 +218,8 @@ export const CLUSTER_ADDON_OPERATORS: ReadonlyArray<ClusterAddonOperatorDefiniti
     dependencyNote: 'None',
     requirementNote: 'Dedicated scanner capacity recommended',
     vendor: 'Red Hat',
+    minOpenShiftMinor: 16,
+    maxOpenShiftMinor: 21,
   },
 ]
 

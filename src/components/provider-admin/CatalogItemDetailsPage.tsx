@@ -20,6 +20,10 @@ import {
   Spinner,
   Title,
 } from '@patternfly/react-core'
+import {
+  CatalogProvisionErrorsPanel,
+  isCatalogPublishBlockedDemoItem,
+} from '../quotaNotifications/CatalogProvisionErrorsPanel'
 import { CatalogClusterVersionValue } from '../catalog/CatalogClusterVersionValue'
 import { CatalogVmDefaultsSections } from '../catalog/CatalogVmDefaultsSections'
 import { BareMetalCatalogItemDetailsBody } from '../catalog/BareMetalCatalogItemDetailsBody'
@@ -122,6 +126,7 @@ export function CatalogItemDetailsPage({
   const isBareMetal = serviceId === 'baremetal'
   const scopeLabel = catalog.scope === 'vip-enterprise' ? 'VIP enterprise' : 'Global public'
   const isLive = getCatalogItemStatus(catalog) === 'live'
+  const isPublishBlocked = isCatalogPublishBlockedDemoItem(catalog.displayName)
   const isVirtualMachine = serviceId === 'virtual-machine'
   const isCluster = serviceId === 'cluster'
   const parsedInstanceType = catalog.instanceTypeLabel
@@ -315,6 +320,9 @@ export function CatalogItemDetailsPage({
       </Flex>
 
       <div className="provider-admin-catalog-item-details__body">
+        {isPublishBlocked ? (
+          <CatalogProvisionErrorsPanel />
+        ) : null}
         <Divider className="provider-admin-catalog-item-details__band-divider" />
         <section
           className="provider-admin-catalog-item-details__details-band"
@@ -325,8 +333,20 @@ export function CatalogItemDetailsPage({
               variant="provider"
               content={{
                 service: CATALOG_SERVICE_FILTER_LABELS[serviceId],
-                statusLabel: showLive ? 'Live' : showPublishing ? 'Publishing' : 'Unpublished',
-                statusColor: showLive ? 'green' : showPublishing ? 'blue' : 'grey',
+                statusLabel: isPublishBlocked
+                  ? 'Blocked'
+                  : showLive
+                    ? 'Live'
+                    : showPublishing
+                      ? 'Publishing'
+                      : 'Unpublished',
+                statusColor: isPublishBlocked
+                  ? 'orange'
+                  : showLive
+                    ? 'green'
+                    : showPublishing
+                      ? 'blue'
+                      : 'grey',
                 rateSummary: formatRateCardSummary(catalog.rateCard),
                 scope: catalog.scope,
                 visibilityLabel: scopeLabel,
@@ -340,8 +360,20 @@ export function CatalogItemDetailsPage({
               variant="provider"
               content={{
                 service: CATALOG_SERVICE_FILTER_LABELS[serviceId],
-                statusLabel: showLive ? 'Live' : showPublishing ? 'Publishing' : 'Unpublished',
-                statusColor: showLive ? 'green' : showPublishing ? 'blue' : 'grey',
+                statusLabel: isPublishBlocked
+                  ? 'Blocked'
+                  : showLive
+                    ? 'Live'
+                    : showPublishing
+                      ? 'Publishing'
+                      : 'Unpublished',
+                statusColor: isPublishBlocked
+                  ? 'orange'
+                  : showLive
+                    ? 'green'
+                    : showPublishing
+                      ? 'blue'
+                      : 'grey',
                 rateSummary: formatRateCardSummary(catalog.rateCard),
                 scope: catalog.scope,
                 visibilityLabel: scopeLabel,

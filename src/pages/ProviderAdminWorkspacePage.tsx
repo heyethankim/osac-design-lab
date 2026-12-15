@@ -14,6 +14,7 @@ import {
   getDesign2PlaceholderCopy,
   isDesign2PlaceholderNavId,
 } from '../providerAdmin/design2Nav'
+import { ProviderAdminAddonOperatorsPage } from './ProviderAdminAddonOperatorsPage'
 import { ProviderAdminCatalogPage } from './ProviderAdminCatalogPage'
 import { ProviderAdminOverviewPage } from './ProviderAdminOverviewPage'
 import { ProviderAdminBmaasTemplatesPage } from './infrastructure/ProviderAdminBmaasTemplatesPage'
@@ -255,23 +256,42 @@ export function ProviderAdminWorkspacePage() {
     openRegister()
   }
 
-  const performNavChange = (navId: ProviderAdminNavId) => {
+  const performNavChange = (
+    navId: ProviderAdminNavId,
+    options?: {
+      notificationId?: string
+      quotaFocus?: 'platform-gpu' | null
+      catalogFocus?: 'publish-blocked' | null
+    },
+  ) => {
     const resolvedNavId = resolveProviderAdminNavId(navId)
     setActiveNavId(resolvedNavId)
     setProviderActiveNav(resolvedNavId)
     setNavContentKey((current) => current + 1)
-    syncWorkspaceNavParam(setSearchParams, resolvedNavId, { showLanding: true })
+    syncWorkspaceNavParam(setSearchParams, resolvedNavId, {
+      showLanding: true,
+      notificationId: options?.notificationId,
+      quotaFocus: options?.quotaFocus,
+      catalogFocus: options?.catalogFocus,
+    })
   }
 
-  const handleNavChange = (navId: ProviderAdminNavId) => {
+  const handleNavChange = (
+    navId: ProviderAdminNavId,
+    options?: {
+      notificationId?: string
+      quotaFocus?: 'platform-gpu' | null
+      catalogFocus?: 'publish-blocked' | null
+    },
+  ) => {
     if (catalogEditLeaveAttemptRef.current) {
       catalogEditLeaveAttemptRef.current(() => {
-        performNavChange(navId)
+        performNavChange(navId, options)
       })
       return
     }
 
-    performNavChange(navId)
+    performNavChange(navId, options)
   }
 
   const renderPostSetupContent = () => {
@@ -306,6 +326,15 @@ export function ProviderAdminWorkspacePage() {
             }}
           />
         )
+      case 'catalog-addon-operators':
+        return (
+          <ProviderAdminAddonOperatorsPage
+            onOpenCatalogItem={(catalogItemId) => {
+              setOpenCatalogItemKey(catalogItemId)
+              handleNavChange('catalog')
+            }}
+          />
+        )
       case 'infrastructure-data-centers':
         return <ProviderAdminDataCentersPage />
       case 'infrastructure-hardware-inventory':
@@ -328,7 +357,13 @@ export function ProviderAdminWorkspacePage() {
       case 'administration-quotas':
         return <ProviderAdminQuotasPage />
       case 'administration-notifications':
-        return <ProviderAdminNotificationsPage />
+        return (
+          <ProviderAdminNotificationsPage
+            onNavigateRelated={(navTarget, options) =>
+              handleNavChange(navTarget as ProviderAdminNavId, options)
+            }
+          />
+        )
       case 'administration-billing':
         return <ProviderAdminBillingPage />
       case 'administration-rate-cards':

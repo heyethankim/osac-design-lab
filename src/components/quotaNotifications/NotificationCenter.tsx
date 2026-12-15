@@ -29,14 +29,18 @@ import {
   type NotificationPersona,
 } from '../../quotaNotifications/demoData'
 import {
-  listInboxNotifications,
   notificationsNavForPersona,
   sanitizeNotificationNavTarget,
 } from '../../quotaNotifications/notificationsInbox'
+import { usePersonaInbox } from './usePersonaInbox'
 
 export type NotificationNavigateOptions = {
   /** Open Notifications → Alerts detail for this id. */
   notificationId?: string
+  /** Open Quotas with a focus context (e.g. platform GPU capacity). */
+  quotaFocus?: 'platform-gpu' | null
+  /** Open Catalog with a focus context (e.g. publish-blocked related checks). */
+  catalogFocus?: 'publish-blocked' | null
 }
 
 type NotificationCenterProps = {
@@ -79,31 +83,14 @@ export function NotificationCenter({
   const [criticalExpanded, setCriticalExpanded] = useState(true)
   const [otherExpanded, setOtherExpanded] = useState(true)
   const [criticalOnly, setCriticalOnly] = useState(false)
-  const [announcementTick, setAnnouncementTick] = useState(0)
-  const [dismissedIds, setDismissedIds] = useState<ReadonlySet<string>>(() => new Set())
-  const [readIds, setReadIds] = useState<ReadonlySet<string>>(() => new Set())
   const [openKebabId, setOpenKebabId] = useState<string | null>(null)
   const [isHeaderKebabOpen, setIsHeaderKebabOpen] = useState(false)
+  const { items, markRead, markAllRead, dismiss } = usePersonaInbox(persona)
 
   useEffect(() => {
-    setDismissedIds(new Set())
-    setReadIds(new Set())
     setOpenKebabId(null)
     setIsHeaderKebabOpen(false)
   }, [persona])
-
-  useEffect(() => {
-    const refresh = () => setAnnouncementTick((tick) => tick + 1)
-    window.addEventListener('osac-announcements-changed', refresh)
-    return () => window.removeEventListener('osac-announcements-changed', refresh)
-  }, [])
-
-  const items = useMemo(() => {
-    void announcementTick
-    return listInboxNotifications(persona)
-      .filter((item) => !dismissedIds.has(item.id))
-      .map((item) => (readIds.has(item.id) ? { ...item, unread: false } : item))
-  }, [persona, announcementTick, dismissedIds, readIds])
 
   const criticalItems = useMemo(
     () => items.filter((item) => item.severity === 'critical' || item.attentionNeeded),
@@ -164,31 +151,34 @@ export function NotificationCenter({
   }
 
   const handleMarkAsRead = (item: DemoNotification) => {
-    setReadIds((current) => new Set([...current, item.id]))
+    markRead(item.id)
   }
 
   const handleDismiss = (item: DemoNotification) => {
-    setDismissedIds((current) => new Set([...current, item.id]))
+    dismiss(item.id)
   }
 
   const handleMarkAllAsRead = () => {
-    setReadIds((current) => new Set([...current, ...items.map((item) => item.id)]))
+    markAllRead()
   }
 
   const handleClearAll = () => {
-    setDismissedIds((current) => new Set([...current, ...items.map((item) => item.id)]))
+    dismiss(items.map((item) => item.id))
   }
 
   const handleOpenDetail = (item: DemoNotification) => {
-    handleMarkAsRead(item)
+    markRead(item.id)
     setIsOpen(false)
     onNavigate?.(notificationsNavForPersona(persona), { notificationId: item.id })
   }
 
   const handleOpenRelated = (item: DemoNotification) => {
-    handleMarkAsRead(item)
+    markRead(item.id)
     setIsOpen(false)
-    onNavigate?.(sanitizeNotificationNavTarget(persona, item.navTarget))
+    onNavigate?.(sanitizeNotificationNavTarget(persona, item.navTarget), {
+      quotaFocus: item.quotaFocus ?? null,
+      catalogFocus: item.catalogFocus ?? null,
+    })
   }
 
   const renderList = (list: DemoNotification[], isHidden: boolean) => (

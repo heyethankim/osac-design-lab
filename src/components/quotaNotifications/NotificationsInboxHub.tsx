@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react'
 import {
+  Alert,
+  AlertActionCloseButton,
+  AlertActionLink,
   Button,
   Content,
   FormSelect,
@@ -26,33 +29,41 @@ import {
 
 type NotificationsInboxHubProps = {
   items: readonly DemoNotification[]
+  dismissedItems: readonly DemoNotification[]
   onOpenDetails: (notification: DemoNotification) => void
   onMarkAsRead: (notificationId: string) => void
   onMarkAllAsRead: () => void
   onDismiss: (notificationId: string) => void
+  onRestore: (notificationId: string) => void
 }
 
 export function NotificationsInboxHub({
   items,
+  dismissedItems,
   onOpenDetails,
   onMarkAsRead,
   onMarkAllAsRead,
   onDismiss,
+  onRestore,
 }: NotificationsInboxHubProps) {
   const [statusFilter, setStatusFilter] = useState<InboxReadStatusFilter>('all')
   const [severityFilter, setSeverityFilter] = useState<InboxSeverityFilter>('all')
   const [searchValue, setSearchValue] = useState('')
   const [filtersExpanded, setFiltersExpanded] = useState(false)
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set())
+  const [undoIds, setUndoIds] = useState<readonly string[] | null>(null)
+
+  const viewingDismissed = statusFilter === 'dismissed'
+  const sourceItems = viewingDismissed ? dismissedItems : items
 
   const filtered = useMemo(
     () =>
-      filterInboxNotifications(items, {
-        status: statusFilter,
+      filterInboxNotifications(sourceItems, {
+        status: viewingDismissed ? 'all' : statusFilter,
         severity: severityFilter,
         search: searchValue,
       }),
-    [items, searchValue, severityFilter, statusFilter],
+    [searchValue, severityFilter, sourceItems, statusFilter, viewingDismissed],
   )
 
   const unreadCount = items.filter((item) => item.unread).length
@@ -64,7 +75,13 @@ export function NotificationsInboxHub({
   const filterParts = useMemo(() => {
     const parts: string[] = []
     if (statusFilter !== 'all') {
-      parts.push(statusFilter === 'unread' ? 'Unread' : 'Read')
+      parts.push(
+        statusFilter === 'unread'
+          ? 'Unread'
+          : statusFilter === 'read'
+            ? 'Read'
+            : 'Dismissed',
+      )
     }
     if (severityFilter !== 'all') {
       parts.push(inboxSeverityLabel(severityFilter))
@@ -118,14 +135,55 @@ export function NotificationsInboxHub({
   }
 
   const handleDismissSelected = () => {
+    const ids = selectedItems.map((item) => item.id)
+    for (const id of ids) {
+      onDismiss(id)
+    }
+    setUndoIds(ids)
+    clearSelection()
+  }
+
+  const handleRestoreSelected = () => {
     for (const item of selectedItems) {
-      onDismiss(item.id)
+      onRestore(item.id)
     }
     clearSelection()
+    setUndoIds(null)
+  }
+
+  const handleUndoDismiss = () => {
+    if (!undoIds) {
+      return
+    }
+    for (const id of undoIds) {
+      onRestore(id)
+    }
+    setUndoIds(null)
   }
 
   return (
     <div className="notifications-inbox-hub">
+      {undoIds && undoIds.length > 0 && !viewingDismissed ? (
+        <Alert
+          variant="success"
+          title={
+            undoIds.length === 1
+              ? 'Alert dismissed'
+              : `${undoIds.length} alerts dismissed`
+          }
+          isInline
+          className="notifications-inbox-hub__undo"
+          actionClose={
+            <AlertActionCloseButton onClose={() => setUndoIds(null)} title="Close" />
+          }
+          actionLinks={
+            <AlertActionLink onClick={handleUndoDismiss}>Undo</AlertActionLink>
+          }
+        >
+          Find dismissed alerts anytime with the Status filter.
+        </Alert>
+      ) : null}
+
       <Toolbar
         id="notifications-inbox-toolbar"
         className="pf-m-toggle-group-container provider-admin-quotas__toolbar"
@@ -139,12 +197,22 @@ export function NotificationsInboxHub({
                 className="catalog-status-filter"
                 id="inbox-status-filter"
                 value={statusFilter}
-                onChange={(_event, value) => setStatusFilter(value as InboxReadStatusFilter)}
+                onChange={(_event, value) => {
+                  setStatusFilter(value as InboxReadStatusFilter)
+                  clearSelection()
+                  if (value === 'dismissed') {
+                    setUndoIds(null)
+                  }
+                }}
                 aria-label="Filter by read status"
               >
                 <FormSelectOption value="all" label="All statuses" />
                 <FormSelectOption value="unread" label="Unread" />
                 <FormSelectOption value="read" label="Read" />
+                <FormSelectOption
+                  value="dismissed"
+                  label={`Dismissed${dismissedItems.length > 0 ? ` (${dismissedItems.length})` : ''}`}
+                />
               </FormSelect>
             </ToolbarItem>
             <ToolbarItem>
@@ -176,38 +244,54 @@ export function NotificationsInboxHub({
             align={{ default: 'alignEnd' }}
             className="provider-admin-quotas__toolbar-actions"
           >
-            {selectedUnread.length > 0 ? (
-              <Button variant="secondary" onClick={handleMarkSelectedAsRead}>
-                Mark selected as read
-              </Button>
-            ) : null}
-            {selectedItems.length > 0 ? (
-              <Button variant="secondary" onClick={handleDismissSelected}>
-                Dismiss selected
-              </Button>
-            ) : null}
-            <Button
-              variant="secondary"
-              onClick={onMarkAllAsRead}
-              isDisabled={unreadCount === 0}
-            >
-              Mark all as read
-            </Button>
+            {viewingDismissed ? (
+              selectedItems.length > 0 ? (
+                <Button variant="secondary" onClick={handleRestoreSelected}>
+                  Restore selected
+                </Button>
+              ) : null
+            ) : (
+              <>
+                {selectedUnread.length > 0 ? (
+                  <Button variant="secondary" onClick={handleMarkSelectedAsRead}>
+                    Mark selected as read
+                  </Button>
+                ) : null}
+                {selectedItems.length > 0 ? (
+                  <Button variant="secondary" onClick={handleDismissSelected}>
+                    Dismiss selected
+                  </Button>
+                ) : null}
+                <Button
+                  variant="secondary"
+                  onClick={onMarkAllAsRead}
+                  isDisabled={unreadCount === 0}
+                >
+                  Mark all as read
+                </Button>
+              </>
+            )}
           </ToolbarItem>
         </ToolbarContent>
       </Toolbar>
 
       {filtered.length === 0 ? (
         <CatalogFilterEmptyState
-          title="No alerts match your filters"
-          description="Try a different status, severity, or search term."
+          title={
+            viewingDismissed ? 'No dismissed alerts' : 'No alerts match your filters'
+          }
+          description={
+            viewingDismissed
+              ? 'Dismissed alerts appear here so you can restore them to your inbox.'
+              : 'Try a different status, severity, or search term.'
+          }
           onClearFilters={filterParts.length > 0 ? clearFilters : undefined}
         />
       ) : (
         <>
           <CatalogFilterResultsSummary
             filteredCount={filtered.length}
-            totalCount={items.length}
+            totalCount={sourceItems.length}
             singular="alert"
             plural="alerts"
             filterParts={filterParts}
@@ -247,7 +331,16 @@ export function NotificationsInboxHub({
                   />
                   <Td dataLabel="Alert">
                     <Content component="p" className="provider-admin-quotas__primary-cell">
-                      {item.title}
+                      <Button
+                        variant="link"
+                        isInline
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          onOpenDetails(item)
+                        }}
+                      >
+                        {item.title}
+                      </Button>
                     </Content>
                     <Content component="p" className="provider-admin-quotas__secondary-cell">
                       {item.description}
@@ -259,7 +352,7 @@ export function NotificationsInboxHub({
                     </Label>
                   </Td>
                   <Td dataLabel="Status" className="provider-admin-quotas__cell--middle">
-                    {item.unread ? 'Unread' : 'Read'}
+                    {viewingDismissed ? 'Dismissed' : item.unread ? 'Unread' : 'Read'}
                   </Td>
                   <Td dataLabel="Received" className="provider-admin-quotas__cell--middle">
                     {item.timestamp}

@@ -7,6 +7,7 @@ const DESIGN2_LEAF_TO_WORKSPACE: Record<string, ProviderAdminNavId> = {
   'catalog-items': 'catalog',
   'instance-types': 'catalog-instance-types',
   'disk-images': 'catalog-disk-images',
+  'addon-operators': 'catalog-addon-operators',
   tenants: 'administration-organizations',
   quotas: 'administration-quotas',
   notifications: 'administration-notifications',
@@ -55,7 +56,8 @@ export function isCatalogDesign2NavId(navId: ProviderAdminNavId): boolean {
   return (
     navId === 'catalog' ||
     navId === 'catalog-instance-types' ||
-    navId === 'catalog-disk-images'
+    navId === 'catalog-disk-images' ||
+    navId === 'catalog-addon-operators'
   )
 }
 

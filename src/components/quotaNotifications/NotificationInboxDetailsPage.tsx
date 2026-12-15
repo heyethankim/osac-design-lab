@@ -1,6 +1,5 @@
 import {
   Button,
-  Content,
   DescriptionList,
   DescriptionListDescription,
   DescriptionListGroup,
@@ -8,6 +7,11 @@ import {
   Label,
 } from '@patternfly/react-core'
 import type { DemoNotification } from '../../quotaNotifications/demoData'
+import {
+  inboxMessageBody,
+  resolveInboxCategoryLabel,
+  resolveInboxRelatedResource,
+} from '../../quotaNotifications/inboxDetailPresentation'
 import {
   inboxSeverityLabel,
   inboxSeverityLabelColor,
@@ -20,6 +24,9 @@ type NotificationInboxDetailsPageProps = {
   onMarkAsRead?: () => void
   onMarkAsUnread?: () => void
   onDismiss?: () => void
+  onRestore?: () => void
+  /** When true, show Restore instead of Dismiss. */
+  isDismissed?: boolean
   onOpenRelated?: () => void
 }
 
@@ -27,66 +34,86 @@ export function NotificationInboxDetailsPage({
   notification,
   onBack,
   onMarkAsRead,
-  onMarkAsUnread,
   onDismiss,
+  onRestore,
+  isDismissed = false,
   onOpenRelated,
 }: NotificationInboxDetailsPageProps) {
+  const message = inboxMessageBody(notification)
+  const category = resolveInboxCategoryLabel(notification)
+  const related = resolveInboxRelatedResource(notification)
+  const showOpenAction = Boolean(related && onOpenRelated)
+  // Detail severity vocabulary is Info / Warning / Critical (success → Info).
+  const severityForDetail =
+    notification.severity === 'success' ? 'info' : notification.severity
+
   return (
     <EntityDetailsPageShell
+      className="notification-inbox-details"
       parentLabel="Alerts"
       onBack={onBack}
       title={notification.title}
       actions={
         <>
-          {notification.unread ? (
-            onMarkAsRead ? (
-              <Button variant="secondary" onClick={onMarkAsRead}>
-                Mark as read
+          {showOpenAction ? (
+            <Button variant="primary" onClick={onOpenRelated}>
+              {related?.actionLabel ?? notification.actionLabel}
+            </Button>
+          ) : null}
+          {isDismissed ? (
+            onRestore ? (
+              <Button variant="secondary" onClick={onRestore}>
+                Restore
               </Button>
             ) : null
-          ) : onMarkAsUnread ? (
-            <Button variant="secondary" onClick={onMarkAsUnread}>
-              Mark as unread
-            </Button>
-          ) : null}
-          {onDismiss ? (
-            <Button variant="secondary" onClick={onDismiss}>
-              Dismiss
-            </Button>
-          ) : null}
+          ) : (
+            <>
+              {notification.unread && onMarkAsRead ? (
+                <Button variant="secondary" onClick={onMarkAsRead}>
+                  Mark as read
+                </Button>
+              ) : null}
+              {onDismiss ? (
+                <Button variant="secondary" onClick={onDismiss}>
+                  Dismiss
+                </Button>
+              ) : null}
+            </>
+          )}
         </>
       }
     >
-      <div className="notification-inbox-details__summary">
-        <Label color={inboxSeverityLabelColor(notification.severity)} isCompact>
-          {inboxSeverityLabel(notification.severity)}
-        </Label>
-        <Content component="p" className="notification-inbox-details__message">
-          {notification.description}
-        </Content>
-      </div>
+      {message ? (
+        <p className="notification-inbox-details__message">{message}</p>
+      ) : null}
 
-      <DescriptionList isHorizontal isCompact>
+      <DescriptionList
+        isHorizontal
+        isCompact
+        className="notification-inbox-details__fields"
+      >
         <DescriptionListGroup>
-          <DescriptionListTerm>Status</DescriptionListTerm>
+          <DescriptionListTerm>Severity</DescriptionListTerm>
           <DescriptionListDescription>
-            {notification.unread ? 'Unread' : 'Read'}
+            <Label color={inboxSeverityLabelColor(severityForDetail)} isCompact>
+              {inboxSeverityLabel(severityForDetail)}
+            </Label>
           </DescriptionListDescription>
         </DescriptionListGroup>
         <DescriptionListGroup>
-          <DescriptionListTerm>Received</DescriptionListTerm>
+          <DescriptionListTerm>Timestamp</DescriptionListTerm>
           <DescriptionListDescription>{notification.timestamp}</DescriptionListDescription>
         </DescriptionListGroup>
-        {onOpenRelated ? (
-          <DescriptionListGroup>
-            <DescriptionListTerm>Affected resource</DescriptionListTerm>
-            <DescriptionListDescription>
-              <Button variant="link" isInline onClick={onOpenRelated}>
-                {notification.actionLabel}
-              </Button>
-            </DescriptionListDescription>
-          </DescriptionListGroup>
-        ) : null}
+        <DescriptionListGroup>
+          <DescriptionListTerm>Status</DescriptionListTerm>
+          <DescriptionListDescription>
+            {isDismissed ? 'Dismissed' : notification.unread ? 'Unread' : 'Read'}
+          </DescriptionListDescription>
+        </DescriptionListGroup>
+        <DescriptionListGroup>
+          <DescriptionListTerm>Category</DescriptionListTerm>
+          <DescriptionListDescription>{category}</DescriptionListDescription>
+        </DescriptionListGroup>
       </DescriptionList>
     </EntityDetailsPageShell>
   )

@@ -33,7 +33,14 @@ import {
   isStickyDemoProvisioningInstance,
   type TenantInstance,
 } from '../tenantUser/instances'
-import { LAUNCH_INSTANCE_PROVISIONING_DURATION_MS, LAUNCH_INSTANCE_SERVICES_PROVISIONING_MS } from '../tenantUser/launchInstanceWizard'
+import {
+  CLUSTER_PROVISIONING_DEMO_DURATION_MS,
+  getClusterProvisioningDemoRemainingMs,
+} from '../tenantUser/clusterProvisioning'
+import {
+  LAUNCH_INSTANCE_PROVISIONING_DURATION_MS,
+  LAUNCH_INSTANCE_SERVICES_PROVISIONING_MS,
+} from '../tenantUser/launchInstanceWizard'
 import {
   addTenantUserInstance,
   ensureTenantDemoInstances,
@@ -242,11 +249,13 @@ export function TenantUserWorkspacePage() {
       if (isStickyDemoProvisioningInstance(instance.id)) {
         continue
       }
+      const serviceId = getTenantInstanceServiceId(instance)
+      const totalMs =
+        serviceId === 'cluster'
+          ? CLUSTER_PROVISIONING_DEMO_DURATION_MS
+          : LAUNCH_INSTANCE_PROVISIONING_DURATION_MS
       const elapsedMs = now - new Date(instance.createdAt).getTime()
-      scheduleProvisioningCompletion(
-        instance.id,
-        LAUNCH_INSTANCE_PROVISIONING_DURATION_MS - elapsedMs,
-      )
+      scheduleProvisioningCompletion(instance.id, totalMs - elapsedMs)
     }
 
     return () => {
@@ -301,12 +310,15 @@ export function TenantUserWorkspacePage() {
   )
 
   const handleNavChange = useCallback(
-    (navId: string) => {
+    (navId: string, options?: { notificationId?: string }) => {
       const nextNavId = navId as TenantUserNavId
       setActiveNavId(nextNavId)
       setTenantUserActiveNav(tenantSlug, nextNavId)
       setNavContentKey((current) => current + 1)
-      syncWorkspaceNavParam(setSearchParams, nextNavId, { showLanding: true })
+      syncWorkspaceNavParam(setSearchParams, nextNavId, {
+        showLanding: true,
+        notificationId: options?.notificationId,
+      })
 
       if (isServicesNavId(nextNavId)) {
         setInstances(ensureTenantDemoInstances(tenantSlug))
@@ -337,37 +349,32 @@ export function TenantUserWorkspacePage() {
   const handleProvisioningStarted = useCallback(
     (instance: TenantInstance) => {
       setInstances((current) => addTenantUserInstance(tenantSlug, instance, current))
-      scheduleProvisioningCompletion(instance.id, LAUNCH_INSTANCE_PROVISIONING_DURATION_MS)
+      const serviceId = getTenantInstanceServiceId(instance)
+      const delayMs =
+        serviceId === 'cluster'
+          ? CLUSTER_PROVISIONING_DEMO_DURATION_MS
+          : LAUNCH_INSTANCE_PROVISIONING_DURATION_MS
+      scheduleProvisioningCompletion(instance.id, delayMs)
     },
     [scheduleProvisioningCompletion, tenantSlug],
   )
 
-  const handleDismissDuringProvisioning = useCallback(
+  const resolvePostWizardProvisioningDelayMs = useCallback(
     (instanceId: string, serviceId: CatalogServiceId) => {
-      clearProvisioningTimer(instanceId)
-      setInstances((current) =>
-        updateTenantUserInstance(
-          tenantSlug,
-          instanceId,
-          {
-            status: 'provisioning',
-            provisionedAt: null,
-          },
-          current,
-        ),
-      )
-      scheduleProvisioningCompletion(instanceId, LAUNCH_INSTANCE_SERVICES_PROVISIONING_MS)
-      handleNavigateToInstances({ serviceId })
+      if (serviceId === 'cluster') {
+        const instance = getTenantUserInstances(tenantSlug).find((item) => item.id === instanceId)
+        if (instance) {
+          return getClusterProvisioningDemoRemainingMs(instance.createdAt)
+        }
+        return CLUSTER_PROVISIONING_DEMO_DURATION_MS
+      }
+      return LAUNCH_INSTANCE_SERVICES_PROVISIONING_MS
     },
-    [
-      clearProvisioningTimer,
-      handleNavigateToInstances,
-      scheduleProvisioningCompletion,
-      tenantSlug,
-    ],
+    [tenantSlug],
   )
 
-  const handleWizardFinished = useCallback(
+  /** After confirm: keep provisioning in the background and open the instance detail. */
+  const handleGoToProvisioningInstance = useCallback(
     (instanceId: string, serviceId: CatalogServiceId) => {
       clearProvisioningTimer(instanceId)
       setInstances((current) =>
@@ -381,12 +388,17 @@ export function TenantUserWorkspacePage() {
           current,
         ),
       )
-      scheduleProvisioningCompletion(instanceId, LAUNCH_INSTANCE_SERVICES_PROVISIONING_MS)
+      scheduleProvisioningCompletion(
+        instanceId,
+        resolvePostWizardProvisioningDelayMs(instanceId, serviceId),
+      )
+      setOpenInstanceId(instanceId)
       handleNavigateToInstances({ serviceId })
     },
     [
       clearProvisioningTimer,
       handleNavigateToInstances,
+      resolvePostWizardProvisioningDelayMs,
       scheduleProvisioningCompletion,
       tenantSlug,
     ],
@@ -517,7 +529,11 @@ export function TenantUserWorkspacePage() {
           />
         )
       case 'notifications':
-        return <TenantUserNotificationsPage />
+        return (
+          <TenantUserNotificationsPage
+            onNavigateRelated={(navTarget) => handleNavChange(navTarget)}
+          />
+        )
       case 'secrets':
         return <TenantSecretsPage tenantSlug={tenantSlug} />
       case 'activity-log':
@@ -549,8 +565,8 @@ export function TenantUserWorkspacePage() {
             onOpenCatalogItemConsumed={handleOpenCatalogItemConsumed}
             existingInstanceNames={instances.map((instance) => instance.name)}
             onProvisioningStarted={handleProvisioningStarted}
-            onDismissDuringProvisioning={handleDismissDuringProvisioning}
-            onWizardFinished={handleWizardFinished}
+            onDismissDuringProvisioning={handleGoToProvisioningInstance}
+            onWizardFinished={handleGoToProvisioningInstance}
           />
         )
     }

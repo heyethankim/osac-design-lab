@@ -673,7 +673,13 @@ export type DemoNotification = {
   persona: NotificationPersona
   severity: NotificationSeverity
   title: string
+  /** Short summary for the masthead drawer and Alerts table. */
   description: string
+  /**
+   * Full message for the Alerts detail page. When omitted, detail falls back
+   * to `description`.
+   */
+  detail?: string
   timestamp: string
   /** Unresolved criticals stay pinned under Attention Needed. */
   attentionNeeded: boolean
@@ -682,6 +688,10 @@ export type DemoNotification = {
   actionLabel: string
   /** Workspace nav target for deep-link. */
   navTarget: string
+  /** Optional Quotas focus when `navTarget` opens administration-quotas. */
+  quotaFocus?: 'platform-gpu'
+  /** Optional Catalog focus when `navTarget` opens catalog. */
+  catalogFocus?: 'publish-blocked'
 }
 
 export const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
@@ -690,14 +700,16 @@ export const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
     id: 'prov-capacity',
     persona: 'provider-admin',
     severity: 'critical',
-    title: 'Platform GPU pool fully allocated',
-    description:
-      '24 / 24 physical GPUs assigned across all tenants (1.0×). New GPU profiles are blocked until capacity is freed or expanded.',
+    title: 'Platform GPUs fully allocated',
+    description: '12/12 H100 and 12/12 A100 assigned. New GPU launches are blocked.',
+    detail:
+      'Physical GPU pool is at capacity: 12/12 NVIDIA H100 and 12/12 NVIDIA A100 are assigned across all tenants (us-east-1). New GPU instance profiles and catalog launches that require accelerators will be rejected until capacity is freed or inventory is expanded. Last successful GPU launch was 12 minutes ago (tenant: North Summit Bank). Review platform GPU allocation and pending increase requests.',
     timestamp: '12 min ago',
     attentionNeeded: true,
     unread: true,
-    actionLabel: 'Open Quotas',
+    actionLabel: 'View GPU capacity',
     navTarget: 'administration-quotas',
+    quotaFocus: 'platform-gpu',
   },
   {
     id: 'prov-onboard-fail',
@@ -705,6 +717,8 @@ export const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
     severity: 'warning',
     title: 'Tenant onboarding failed',
     description: 'Redwood Mutual IdP invite expired before activation completed.',
+    detail:
+      'Organization “Redwood Mutual” did not complete activation. The IdP invite sent to ops-admin@redwoodmutual.example expired after 72 hours without acceptance (invite id inv-8f2c41). SSO federation was left in Pending and no default project was created. Resend the invite or revoke the incomplete organization from Tenants.',
     timestamp: '1 hr ago',
     attentionNeeded: true,
     unread: true,
@@ -715,14 +729,16 @@ export const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
     id: 'prov-bundle',
     persona: 'provider-admin',
     severity: 'warning',
-    title: 'Provider catalog provision failed (12 related)',
-    description:
-      'cluster-prod multi-node provision stopped after control-plane timeout. Review provider events.',
+    title: 'Catalog publish blocked (3 checks)',
+    description: 'cluster-node-sets-object failed template validation.',
+    detail:
+      'Publish of catalog item cluster-node-sets-object was blocked. Template validation failed on three checks: master template revision mismatch (item pins rev 14; inventory master is rev 16), host type gpu.large has 0 free machines for the default node set, and the attached rate card has no hourly rate for gpu.large. Tenants cannot launch this offering until all checks pass. Open the catalog item to review diagnostics.',
     timestamp: '3 hr ago',
     attentionNeeded: false,
     unread: true,
-    actionLabel: 'Open Catalog',
+    actionLabel: 'View catalog item',
     navTarget: 'catalog',
+    catalogFocus: 'publish-blocked',
   },
   // Tenant Admin — tenant limit + team delivery channels.
   {
@@ -730,8 +746,9 @@ export const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
     persona: 'tenant-admin',
     severity: 'warning',
     title: 'Tenant limit at 81% vCPU',
-    description:
-      'North Summit Bank is using 52 / 64 vCPUs. Team threshold (80%) crossed — Slack #platform-ops notified.',
+    description: '52 / 64 vCPUs in use. Slack #platform-ops notified.',
+    detail:
+      'North Summit Bank crossed the team warning threshold (80%) for vCPU. Current usage is 52 of 64 vCPUs (81%), with the largest share in project ml-project (14 vCPU). Soft limit remains 64; hard deny is not in effect yet. Notification rule quota-warnings-team delivered this alert to Slack #platform-ops and team@northsummitbank.com at 14:02 UTC. Consider reclaiming idle workloads or requesting a quota increase before launches fail.',
     timestamp: '8 min ago',
     attentionNeeded: true,
     unread: true,
@@ -743,8 +760,9 @@ export const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
     persona: 'tenant-admin',
     severity: 'critical',
     title: 'Tenant H100 quota exhausted',
-    description:
-      '2 / 2 H100 GPUs in use for North Summit Bank. New H100 launches return HTTP 429 until you request an increase.',
+    description: '2 / 2 H100 GPUs in use. New H100 launches return HTTP 429.',
+    detail:
+      'North Summit Bank has exhausted its NVIDIA H100 quota (2 of 2 GPUs in use). The most recent consumers are training jobs in ml-project. New launches that request H100 (including flavor g2.2xlarge and similar GPU profiles) return HTTP 429 with reason quota_exceeded until an administrator requests an increase or an existing GPU instance is released. A100 quota is unaffected (1 of 1 still available).',
     timestamp: '22 min ago',
     attentionNeeded: true,
     unread: true,
@@ -756,8 +774,9 @@ export const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
     persona: 'tenant-admin',
     severity: 'success',
     title: 'Team webhook: cluster payments-ocp ready',
-    description:
-      'OpenShift cluster finished provisioning in ml-project. POST accepted by the team hooks endpoint.',
+    description: 'payments-ocp finished provisioning in ml-project.',
+    detail:
+      'OpenShift cluster payments-ocp finished provisioning in project ml-project (region us-east-1, 3 control-plane nodes). Cluster API is reachable and the console URL is available on the cluster detail page. Delivery rule prod-cluster-alerts posted a success event to the team Slack webhook (hooks.slack.com, response 200 in 184 ms). No further action required unless you need to attach add-on operators.',
     timestamp: '2 hr ago',
     attentionNeeded: false,
     unread: false,
@@ -770,7 +789,9 @@ export const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
     persona: 'tenant-user',
     severity: 'warning',
     title: 'Your project is near vCPU limit',
-    description: 'ml-project is at 58% vCPU (14 / 24). Large flavors are still available.',
+    description: 'ml-project is at 58% vCPU (14 / 24).',
+    detail:
+      'Project ml-project is using 14 of 24 vCPUs (58%). Medium and large flavors are still available; xlarge and GPU-heavy shapes may fail if remaining headroom is insufficient for the selected size. You still have 10 vCPUs free under the project limit. Parent tenant quota is not blocking this project yet. Free capacity by stopping unused instances, or ask a tenant administrator to raise the project limit.',
     timestamp: '5 min ago',
     attentionNeeded: true,
     unread: true,
@@ -782,8 +803,9 @@ export const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
     persona: 'tenant-user',
     severity: 'critical',
     title: 'Your launch was blocked — no H100 left',
-    description:
-      'g2.2xlarge needs 4 H100 GPUs; none remain in the tenant quota. Ask a Tenant Admin to request more.',
+    description: 'g2.2xlarge needs 4 H100 GPUs; none remain in the tenant quota.',
+    detail:
+      'Launch of instance type g2.2xlarge in project ml-project was rejected. The flavor requires 4 NVIDIA H100 GPUs, but the tenant H100 quota has 0 remaining (2 of 2 already allocated). Request id req-7c91e2 returned HTTP 429 (quota_exceeded) at 13:49 UTC. Try a non-GPU flavor, wait for an existing H100 workload to stop, or ask a tenant administrator to request a quota increase from the provider.',
     timestamp: '18 min ago',
     attentionNeeded: true,
     unread: true,
@@ -795,8 +817,9 @@ export const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
     persona: 'tenant-user',
     severity: 'success',
     title: 'Email: VM payments-api-01 is running',
-    description:
-      'Deployment finished in ml-project. Confirmation sent to cmorgan@northsummitbank.com.',
+    description: 'payments-api-01 is running in ml-project. Email sent to cmorgan@northsummitbank.com.',
+    detail:
+      'Virtual machine payments-api-01 is running in project ml-project (flavor medium, 2 vCPU / 10 GiB, image RHEL 9.4). Private IP 10.24.8.41 was assigned on network payments-net; SSH is available with your registered key. Provisioning completed in 4m 12s. A confirmation email was sent to cmorgan@northsummitbank.com via rule my-vm-ready-failed.',
     timestamp: '45 min ago',
     attentionNeeded: false,
     unread: false,

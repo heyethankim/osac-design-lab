@@ -291,7 +291,7 @@ export type DeliveryAttempt = {
   at: string
 }
 
-const SUBS_KEY = 'osac.notifications.subscriptions.v9'
+const SUBS_KEY = 'osac.notifications.subscriptions.v10'
 
 /** Demo tenant used by the Notifications hub/wizard project picker. */
 export const NOTIFICATIONS_DEMO_TENANT_SLUG = 'northsummit'
@@ -349,6 +349,29 @@ const DEMO_SUBSCRIPTIONS: NotificationSubscription[] = [
     enabled: true,
     owner: 'provider-admin',
     createdAt: '2026-11-19T16:00:00Z',
+  },
+  {
+    id: 'sub-platform-health-webhook',
+    name: 'platform-health-pager',
+    channel: 'webhook',
+    target: 'https://events.pagerduty.example/v2/enqueue/osac-platform',
+    secret: 'pd-signing-••••••••',
+    events: ['system.health_alert', 'capacity.pool_warning'],
+    scope: 'platform',
+    enabled: true,
+    owner: 'provider-admin',
+    createdAt: '2026-11-24T10:15:00Z',
+  },
+  {
+    id: 'sub-platform-onboarding-slack',
+    name: 'tenant-lifecycle-slack',
+    channel: 'slack',
+    target: 'https://hooks.slack.com/services/T000/B001/PLATFORM',
+    events: ['tenant.onboarding_failed', 'quota.increase_requested'],
+    scope: 'platform',
+    enabled: true,
+    owner: 'provider-admin',
+    createdAt: '2026-12-02T13:40:00Z',
   },
   {
     id: 'sub-prod-cluster',

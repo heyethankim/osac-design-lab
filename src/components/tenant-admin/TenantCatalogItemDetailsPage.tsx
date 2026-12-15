@@ -10,6 +10,13 @@ import {
   Label,
   Title,
 } from '@patternfly/react-core'
+import {
+  addonOperatorInstallStatusColor,
+  addonOperatorInstallStatusLabel,
+  listCatalogItemAddonOperatorInstalls,
+  summarizeAddonOperatorInstalls,
+} from '../../providerAdmin/addonOperatorFleetHealth'
+import { AddonOperatorFleetHealthBadges } from '../provider-admin/AddonOperatorFleetHealthBadges'
 import { EntityDetailsPageShell } from '../shared/EntityDetailsPageShell'
 import { EntityDetailsActionsDropdown } from '../shared/EntityDetailsActionsDropdown'
 import { BareMetalCatalogItemDetailsBody } from '../catalog/BareMetalCatalogItemDetailsBody'
@@ -217,37 +224,94 @@ export function TenantCatalogItemDetailsPage({
           }}
         />
       ) : isCluster ? (
-        <ClusterCatalogItemDetailsBody
-          variant="entity"
-          content={{
-            service: item.service,
-            statusLabel: item.status,
-            statusColor: item.status === 'Unpublished' ? 'grey' : 'green',
-            rateSummary: formatRateCardSummary(item.rateCard),
-            scope: item.scope,
-            visibilityLabel: getTenantAdminCatalogSourceLabel(item),
-            createdAtLabel: formatCatalogItemCreatedAt(item.createdAt),
-            clusterVersionMode: item.clusterVersionMode,
-            configurationRows: resolveCatalogSpecRows(
-              {
-                serviceId: item.serviceId,
-                templateRefId: item.templateRefId,
-                templateName: item.templateName,
-                instanceTypeLabel: item.instanceTypeLabel,
-                diskImageLabel: item.diskImageLabel,
-                diskImageId: item.diskImageId,
-                clusterVersionMode: item.clusterVersionMode,
-                nodeSetId: item.nodeSetId,
-                nodeSetLabel: item.nodeSetLabel,
-                hostTypeId: item.hostTypeId,
-                hostTypeLabel: item.hostTypeLabel,
-                clusterNodeTopologyMode: item.clusterNodeTopologyMode,
-                clusterTopology: item.clusterTopology,
-              },
-              { includeDetails: true },
-            ),
-          }}
-        />
+        <>
+          <ClusterCatalogItemDetailsBody
+            variant="entity"
+            content={{
+              service: item.service,
+              statusLabel: item.status,
+              statusColor: item.status === 'Unpublished' ? 'grey' : 'green',
+              rateSummary: formatRateCardSummary(item.rateCard),
+              scope: item.scope,
+              visibilityLabel: getTenantAdminCatalogSourceLabel(item),
+              createdAtLabel: formatCatalogItemCreatedAt(item.createdAt),
+              clusterVersionMode: item.clusterVersionMode,
+              configurationRows: resolveCatalogSpecRows(
+                {
+                  serviceId: item.serviceId,
+                  templateRefId: item.templateRefId,
+                  templateName: item.templateName,
+                  instanceTypeLabel: item.instanceTypeLabel,
+                  diskImageLabel: item.diskImageLabel,
+                  diskImageId: item.diskImageId,
+                  clusterVersionMode: item.clusterVersionMode,
+                  nodeSetId: item.nodeSetId,
+                  nodeSetLabel: item.nodeSetLabel,
+                  hostTypeId: item.hostTypeId,
+                  hostTypeLabel: item.hostTypeLabel,
+                  clusterNodeTopologyMode: item.clusterNodeTopologyMode,
+                  clusterTopology: item.clusterTopology,
+                },
+                { includeDetails: true },
+              ),
+            }}
+          />
+          {(item.addonOperators?.length ?? 0) > 0 ? (
+            <div className="entity-details-page__column entity-details-page__column--span-2">
+              <Title headingLevel="h2" size="lg" className="entity-details-page__section-title">
+                Add-on operator health
+              </Title>
+              {(() => {
+                const installs = listCatalogItemAddonOperatorInstalls(item.displayName)
+                const summary = summarizeAddonOperatorInstalls(installs)
+                const failedInstalls = installs.filter((entry) => entry.status === 'failed')
+                return (
+                  <>
+                    <Content component="p" className="provider-admin-quotas__section-lede">
+                      Fleet health for clusters provisioned from this offering. Open a cluster
+                      detail page for per-operator progress and error messages.
+                    </Content>
+                    {summary.total === 0 ? (
+                      <Content component="p">
+                        No provisioned clusters with add-on operators yet.
+                      </Content>
+                    ) : (
+                      <AddonOperatorFleetHealthBadges summary={summary} />
+                    )}
+                    {failedInstalls.length > 0 ? (
+                      <ul
+                        className="tenant-catalog-item-details__operator-failures"
+                        aria-label="Clusters with operator install failures"
+                      >
+                        {failedInstalls.map((entry) => (
+                          <li key={entry.id}>
+                            <span className="tenant-catalog-item-details__operator-failure-cluster">
+                              {entry.clusterName}
+                            </span>
+                            <Label
+                              color={addonOperatorInstallStatusColor(entry.status)}
+                              isCompact
+                            >
+                              {addonOperatorInstallStatusLabel(entry.status)}
+                            </Label>
+                            {entry.errorMessage ? (
+                              <Content
+                                component="p"
+                                className="tenant-catalog-item-details__operator-failure-message"
+                              >
+                                {entry.errorMessage}
+                              </Content>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </>
+                )
+              })()}
+            </div>
+          ) : null}
+        </>
       ) : (
       <div className="entity-details-page__columns">
         <div className="entity-details-page__column">

@@ -4,6 +4,12 @@ import {
   resolveClusterCatalogHighlightRows,
 } from '../catalog/catalogSpecs'
 import {
+  DEMO_CLUSTER_TEMPLATE_ADDON_OPERATORS,
+  getAddonOperatorShortName,
+  getLaunchAddonOperatorById,
+  type ClusterAddonOperatorDefinition,
+} from '../catalog/clusterAddonOperators'
+import {
   DEFAULT_CLUSTER_NODE_SET_ID,
   formatClusterHostTypeLabel,
   formatClusterNodeSetLabel,
@@ -73,6 +79,8 @@ export type TenantClusterConfig = {
   nodeSets: TenantClusterNodeSet[]
   /** Per-node inventory once machines are allocated. */
   nodes?: TenantClusterNodeInventory[]
+  /** Add-on operators installed on this cluster (operator definition ids). */
+  addonOperatorIds?: string[]
   catalogShortName?: string
   creator?: string
   /** Desired control-plane version when an upgrade is available or in progress. */
@@ -738,6 +746,30 @@ export function getBareMetalSerialConsoleUrl(instance: TenantInstance): string {
 export function getClusterWorkerNodeCount(instance: TenantInstance): number {
   const nodeSets = resolveClusterConfig(instance).nodeSets
   return nodeSets.reduce((total, nodeSet) => total + nodeSet.nodeCount, 0)
+}
+
+function resolveClusterAddonOperatorIds(instance: TenantInstance): string[] {
+  const fromInstance = resolveClusterConfig(instance).addonOperatorIds ?? []
+  if (fromInstance.length > 0) {
+    return fromInstance
+  }
+  return DEMO_CLUSTER_TEMPLATE_ADDON_OPERATORS.map((entry) => entry.operatorId)
+}
+
+/** Short labels for operators installed on a cluster instance. */
+export function getClusterAddonOperatorLabels(instance: TenantInstance): string[] {
+  return resolveClusterAddonOperatorIds(instance).map((operatorId) =>
+    getAddonOperatorShortName(operatorId),
+  )
+}
+
+/** Full operator definitions installed on a cluster instance. */
+export function getClusterInstalledAddonOperators(
+  instance: TenantInstance,
+): ClusterAddonOperatorDefinition[] {
+  return resolveClusterAddonOperatorIds(instance)
+    .map((operatorId) => getLaunchAddonOperatorById(operatorId))
+    .filter((operator): operator is ClusterAddonOperatorDefinition => Boolean(operator))
 }
 
 export function resolveClusterConfig(instance: TenantInstance): TenantClusterConfig {
@@ -1642,7 +1674,10 @@ function createDemoTenantClusterInstanceVariant(
   return {
     id: options.id,
     name: options.name,
-    catalogItemDisplayName: 'cluster-node-sets-object',
+    catalogItemDisplayName:
+      options.id === DEMO_TENANT_CLUSTER_INSTANCE_ID_04
+        ? 'cluster-addon-operators'
+        : 'cluster-node-sets-object',
     serviceId: 'cluster',
     hardwareProfile: options.hostType,
     osImage: options.platform,
@@ -1660,6 +1695,9 @@ function createDemoTenantClusterInstanceVariant(
       releaseImage: getReleaseImageForClusterVersion(options.platform),
       podCidr: '10.128.0.0/14',
       serviceCidr: '172.30.0.0/16',
+      addonOperatorIds: DEMO_CLUSTER_TEMPLATE_ADDON_OPERATORS.map(
+        (entry) => entry.operatorId,
+      ),
       catalogShortName: options.hostType === 'gpu-host' ? 'ocp-gpu' : 'ocp-small',
       creator: 'Alex Johnson',
       desiredVersion: options.desiredVersion,

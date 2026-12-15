@@ -261,7 +261,7 @@ export function CreateClusterCatalogItemWizard({
   )
   const [clusterTopologyEditable, setClusterTopologyEditable] = useState(false)
   const [addonOperatorsMode, setAddonOperatorsMode] =
-    useState<CatalogAddonOperatorsMode>('locked')
+    useState<CatalogAddonOperatorsMode>('editable')
   const [addonOperatorSelections, setAddonOperatorSelections] = useState<
     ClusterAddonOperatorSelection[]
   >(() => createDefaultClusterAddonOperatorSelections())
@@ -282,7 +282,7 @@ export function CreateClusterCatalogItemWizard({
     setExpandedClusterVersionIds(new Set())
     setClusterTopologyRows(createDefaultClusterTopologyRows())
     setClusterTopologyEditable(false)
-    setAddonOperatorsMode('locked')
+    setAddonOperatorsMode('editable')
     setAddonOperatorSelections(createDefaultClusterAddonOperatorSelections())
     setAddonOperatorFilterQuery('')
     setAddonOperatorCategory('All Categories')

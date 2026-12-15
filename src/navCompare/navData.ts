@@ -408,6 +408,12 @@ export const providerAdminNavDesign2: PersonaNavConfig = {
           description:
             'Curate the OS and disk images people use when they spin up virtual machines.',
         },
+        {
+          id: 'addon-operators',
+          label: 'Add-on operators',
+          description:
+            'Publish operators for cluster catalogs and monitor install health across the fleet.',
+        },
       ],
     },
     {

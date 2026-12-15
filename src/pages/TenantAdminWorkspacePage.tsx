@@ -5,6 +5,7 @@ import { useWorkspaceWizardWidth } from '../shared/useWorkspaceWizardWidth'
 import { TenantShell } from '../components/tenant/TenantShell'
 import { DEMO_TENANT_DISPLAY_ADMIN, isDemoTenantId, type DemoTenantId } from '../demoTenant'
 import {
+  TOPIC_ADDON_OPERATORS,
   TOPIC_MULTI_SERVICE_CATALOG,
   TOPIC_NOTIFICATIONS,
   TOPIC_QUOTA_MANAGEMENT,
@@ -63,6 +64,7 @@ import {
 } from '../demo/billingInactiveScenario'
 import {
   addTenantUserInstance,
+  ensureAddonOperatorsProvisionedCluster,
   ensureTenantDemoInstances,
   getOrEnsureTenantUserInstances,
   updateTenantUserInstance,
@@ -72,7 +74,14 @@ import {
   isStickyDemoProvisioningInstance,
   type TenantInstance,
 } from '../tenantUser/instances'
-import { LAUNCH_INSTANCE_PROVISIONING_DURATION_MS, LAUNCH_INSTANCE_SERVICES_PROVISIONING_MS } from '../tenantUser/launchInstanceWizard'
+import {
+  CLUSTER_PROVISIONING_DEMO_DURATION_MS,
+  getClusterProvisioningDemoRemainingMs,
+} from '../tenantUser/clusterProvisioning'
+import {
+  LAUNCH_INSTANCE_PROVISIONING_DURATION_MS,
+  LAUNCH_INSTANCE_SERVICES_PROVISIONING_MS,
+} from '../tenantUser/launchInstanceWizard'
 
 const TENANT_ADMIN_PLACEHOLDER_PAGES: Partial<
   Record<TenantAdminNavId, { title: string; description: string }>
@@ -243,10 +252,13 @@ export function TenantAdminWorkspacePage() {
     syncNorthSummitBillingInactiveScenarioFromSearch(searchParams)
     const workspaceOrganization = getWorkspaceOrganization(tenant)
     setOrganization(workspaceOrganization)
+    const topic = searchParams.get('topic')?.trim()
     setInstances(
       shouldHideDemoServicesInstances(tenant)
         ? []
-        : ensureTenantDemoInstances(tenant, workspaceOrganization.name),
+        : topic === TOPIC_ADDON_OPERATORS
+          ? ensureAddonOperatorsProvisionedCluster(tenant, workspaceOrganization.name)
+          : ensureTenantDemoInstances(tenant, workspaceOrganization.name),
     )
     setProjects(ensureTenantDemoProjects(tenant))
     setProjectScopeIdState(getProjectScopeId(tenant))
@@ -279,13 +291,16 @@ export function TenantAdminWorkspacePage() {
     topicId === TOPIC_QUOTA_MANAGEMENT && (designParam === '2' || !designParam)
   const isNotificationsDesign2 =
     topicId === TOPIC_NOTIFICATIONS && (designParam === '2' || !designParam)
+  const isAddonOperatorsDesign2 =
+    topicId === TOPIC_ADDON_OPERATORS && (designParam === '2' || !designParam)
   const isServiceAccountsDesign2 =
     topicId === TOPIC_SERVICE_ACCOUNTS && designParam === '2'
   const useDesign2Nav =
     isMultiServiceCatalogDesign2 ||
     isTenantContextSwitcher ||
     isQuotaManagementDesign2 ||
-    isNotificationsDesign2
+    isNotificationsDesign2 ||
+    isAddonOperatorsDesign2
   const navItems = useMemo((): TenantAdminNavItem[] => {
     if (useDesign2Nav) {
       return getTenantAdminDesign2NavItems()
@@ -311,7 +326,7 @@ export function TenantAdminWorkspacePage() {
     setProjectScopeId(tenant, scopeId)
   }
 
-  const handleNavChange = (navId: string) => {
+  const handleNavChange = (navId: string, options?: { notificationId?: string }) => {
     const nextNavId =
       normalizeTenantAdminNavParam(navId) ??
       (isTenantAdminNavId(navId) ? navId : null)
@@ -321,12 +336,18 @@ export function TenantAdminWorkspacePage() {
     setActiveNavId(nextNavId)
     setTenantActiveNav(tenant, nextNavId)
     setNavContentKey((current) => current + 1)
-    syncWorkspaceNavParam(setSearchParams, nextNavId, { showLanding: true })
+    syncWorkspaceNavParam(setSearchParams, nextNavId, {
+      showLanding: true,
+      notificationId: options?.notificationId,
+    })
     if (isServicesNavId(nextNavId)) {
+      const topic = searchParams.get('topic')?.trim()
       setInstances(
         shouldHideDemoServicesInstances(tenant)
           ? []
-          : ensureTenantDemoInstances(tenant, organization.name),
+          : topic === TOPIC_ADDON_OPERATORS
+            ? ensureAddonOperatorsProvisionedCluster(tenant, organization.name)
+            : ensureTenantDemoInstances(tenant, organization.name),
       )
     }
   }
@@ -363,7 +384,12 @@ export function TenantAdminWorkspacePage() {
 
   const handleProvisioningStarted = (instance: TenantInstance) => {
     setInstances((current) => addTenantUserInstance(tenant, instance, current))
-    scheduleProvisioningCompletion(instance.id, LAUNCH_INSTANCE_PROVISIONING_DURATION_MS)
+    const serviceId = getTenantInstanceServiceId(instance)
+    const delayMs =
+      serviceId === 'cluster'
+        ? CLUSTER_PROVISIONING_DEMO_DURATION_MS
+        : LAUNCH_INSTANCE_PROVISIONING_DURATION_MS
+    scheduleProvisioningCompletion(instance.id, delayMs)
   }
 
   const handleNavigateToServices = (instanceId: string, serviceId: CatalogServiceId) => {
@@ -379,7 +405,19 @@ export function TenantAdminWorkspacePage() {
         current,
       ),
     )
-    scheduleProvisioningCompletion(instanceId, LAUNCH_INSTANCE_SERVICES_PROVISIONING_MS)
+    const delayMs =
+      serviceId === 'cluster'
+        ? (() => {
+            const instance = getOrEnsureTenantUserInstances(tenant).find(
+              (item) => item.id === instanceId,
+            )
+            return instance
+              ? getClusterProvisioningDemoRemainingMs(instance.createdAt)
+              : CLUSTER_PROVISIONING_DEMO_DURATION_MS
+          })()
+        : LAUNCH_INSTANCE_SERVICES_PROVISIONING_MS
+    scheduleProvisioningCompletion(instanceId, delayMs)
+    setOpenInstanceId(instanceId)
     handleNavChange(getServicesNavId(serviceId))
   }
 
@@ -513,6 +551,7 @@ export function TenantAdminWorkspacePage() {
               setOpenProjectId(project.id)
               handleNavChange('projects-teams')
             }}
+            onNavigateRelated={(navTarget) => handleNavChange(navTarget)}
           />
         )
       case 'administration-billing':

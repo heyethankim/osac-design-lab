@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert,
   AlertActionLink,
@@ -15,12 +15,12 @@ import {
 import type { CatalogAddonOperatorsMode } from '../../catalog/catalogPublishConfig'
 import { useCatalogCardGridMasonry } from '../../catalog/useCatalogCardGridMasonry'
 import {
-  CLUSTER_ADDON_OPERATORS,
   CLUSTER_ADDON_OPERATOR_CATEGORY_OPTIONS,
   CLUSTER_ADDON_OPERATOR_SELECTION_MODE_OPTIONS,
   deselectClusterAddonOperator,
   filterClusterAddonOperators,
   getAddonOperatorShortName,
+  getClusterAddonOperatorById,
   getClusterAddonOperatorIncompatibilityMessage,
   getClusterAddonOperatorResolvedVersion,
   getMutualExclusionMessage,
@@ -28,9 +28,11 @@ import {
   selectClusterAddonOperator,
   setClusterAddonOperatorSelectionMode,
   type ClusterAddonOperatorCategory,
+  type ClusterAddonOperatorDefinition,
   type ClusterAddonOperatorSelection,
   type ClusterAddonOperatorSelectionMode,
 } from '../../catalog/clusterAddonOperators'
+import { listPublishedCatalogAddonOperators } from '../../providerAdmin/addonOperatorsCatalog'
 
 export type ClusterAddonOperatorsStepProps = {
   clusterVersionId: string
@@ -58,11 +60,38 @@ export function ClusterAddonOperatorsStep({
 }: ClusterAddonOperatorsStepProps) {
   const { goToStepById } = useWizardContext()
   const isEditable = accessMode === 'editable'
+  const [publishTick, setPublishTick] = useState(0)
+
+  useEffect(() => {
+    const refresh = () => setPublishTick((current) => current + 1)
+    window.addEventListener('osac-addon-operators-changed', refresh)
+    return () => window.removeEventListener('osac-addon-operators-changed', refresh)
+  }, [])
+
+  const availableOperators = useMemo(() => {
+    void publishTick
+    const byId = new Map<string, ClusterAddonOperatorDefinition>()
+    for (const operator of listPublishedCatalogAddonOperators()) {
+      byId.set(operator.id, operator)
+    }
+    // Keep already-selected operators visible even if unpublished after attachment.
+    for (const selection of selections) {
+      if (byId.has(selection.operatorId)) {
+        continue
+      }
+      const operator = getClusterAddonOperatorById(selection.operatorId)
+      if (operator) {
+        byId.set(operator.id, operator)
+      }
+    }
+    return [...byId.values()].sort((left, right) => left.name.localeCompare(right.name))
+  }, [publishTick, selections])
+
   const selectionById = new Map(
     selections.map((selection) => [selection.operatorId, selection]),
   )
   const selectedIds = selections.map((selection) => selection.operatorId)
-  const visibleOperators = filterClusterAddonOperators(CLUSTER_ADDON_OPERATORS, {
+  const visibleOperators = filterClusterAddonOperators(availableOperators, {
     query: filterQuery,
     category,
   })
@@ -73,6 +102,7 @@ export function ClusterAddonOperatorsStep({
     clusterVersionId,
     selections.map((entry) => `${entry.operatorId}:${entry.mode}`).join(','),
     String(visibleOperators.length),
+    String(availableOperators.length),
   ].join('|')
   useCatalogCardGridMasonry(listRef, true, masonryLayoutKey, 1)
 
@@ -353,7 +383,9 @@ export function ClusterAddonOperatorsStep({
 
       {visibleOperators.length === 0 ? (
         <Title headingLevel="h3" size="md">
-          No operators match this filter
+          {availableOperators.length === 0
+            ? 'No published add-on operators yet — publish them under Catalog → Add-on operators'
+            : 'No operators match this filter'}
         </Title>
       ) : null}
     </div>

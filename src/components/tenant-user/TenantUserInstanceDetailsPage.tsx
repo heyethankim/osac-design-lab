@@ -23,6 +23,12 @@ import { CatalogClusterVersionValue } from '../catalog/CatalogClusterVersionValu
 import { CatalogDiskImageValue } from '../catalog/CatalogDiskImageValue'
 import { CatalogNetworkingLocksSection } from '../catalog/CatalogNetworkingLocksSection'
 import { CatalogNetworkingSummarySection } from '../catalog/CatalogNetworkingSummarySection'
+import { getClusterAddonOperatorResolvedVersion } from '../../catalog/clusterAddonOperators'
+import {
+  addonOperatorInstallStatusColor,
+  addonOperatorInstallStatusLabel,
+  getClusterAddonOperatorInstallStatus,
+} from '../../providerAdmin/addonOperatorFleetHealth'
 import { getCatalogServiceIcon } from '../../catalog/serviceIcons'
 import {
   getCatalogNetworkOptionLabel,
@@ -43,6 +49,7 @@ import {
   getClusterApiUrl,
   getClusterConsoleUrl,
   getClusterDesiredVersionLabel,
+  getClusterInstalledAddonOperators,
   getVmConsoleUrl,
   getClusterInstanceConditions,
   getClusterNodeSetsWithDefaults,
@@ -82,6 +89,7 @@ import {
   getTenantProjectEnvironmentLabel,
   getTenantProjectMemberCountLabel,
 } from '../../tenantAdmin/projects'
+import { ClusterProvisioningProgressCard } from './ClusterProvisioningProgressCard'
 
 type TenantUserInstanceDetailsPageProps = {
   instance: TenantInstance
@@ -1136,9 +1144,21 @@ function ClusterInstancePageBody({
   const upgradeStatus = getClusterUpgradeStatus(instance)
   const desiredVersion = getClusterDesiredVersionLabel(instance)
   const nodeSets = getClusterNodeSetsWithDefaults(instance)
+  const installedAddonOperators = getClusterInstalledAddonOperators(instance)
+  const clusterConditions = getClusterInstanceConditions(instance)
+  const [expandedAddonOperatorIds, setExpandedAddonOperatorIds] = useState<
+    ReadonlySet<string>
+  >(() => new Set())
+  const clusterVersionForAddons =
+    clusterConfig.releaseImage || getClusterPlatformLabel(instance)
 
   return (
     <>
+      {isProvisioning ? (
+        <div className="entity-details-page__bare-metal-provisioning">
+          <ClusterProvisioningProgressCard startedAt={instance.createdAt} />
+        </div>
+      ) : null}
       <div className="entity-details-page__columns entity-details-page__columns--with-rail">
         <div className="entity-details-page__main-stack">
           <div className="entity-details-page__columns entity-details-page__columns--2">
@@ -1234,10 +1254,146 @@ function ClusterInstancePageBody({
             instance={instance}
             tenantSlug={tenantSlug}
             onUpdateNetworking={onUpdateNetworking}
-            conditions={getClusterInstanceConditions(instance)}
-            conditionsAriaLabel="Cluster conditions"
             networkingVariant={instanceNetworkingVariant}
           />
+
+          <div className="entity-details-page__column entity-details-page__column--span-2">
+            <Title headingLevel="h2" size="lg" className="entity-details-page__section-title">
+              Add-on operators
+            </Title>
+            {installedAddonOperators.length > 0 ? (
+              <ul
+                className="entity-details-page__addon-operator-list"
+                aria-label="Add-on operator install status"
+              >
+                {installedAddonOperators.map((operator) => {
+                  const requirementNote = operator.requirementNote.trim()
+                  const dependencyNote = operator.dependencyNote.trim()
+                  const includeNote =
+                    dependencyNote && dependencyNote.toLowerCase() !== 'none'
+                      ? `Includes ${dependencyNote.replace(/\s*\(Auto-bundled\)\s*$/i, '')}`
+                      : null
+                  const install =
+                    getClusterAddonOperatorInstallStatus(instance.name, operator.id) ?? {
+                      status: 'installed' as const,
+                      errorMessage: undefined,
+                    }
+                  const isErrorExpanded = expandedAddonOperatorIds.has(operator.id)
+                  return (
+                    <li key={operator.id} className="entity-details-page__addon-operator-item">
+                      <div className="entity-details-page__addon-operator-item-main">
+                        <span className="entity-details-page__addon-operator-logo-wrap">
+                          <img
+                            className="entity-details-page__addon-operator-logo"
+                            src={operator.logoSrc}
+                            alt=""
+                          />
+                        </span>
+                        <div className="entity-details-page__addon-operator-copy">
+                          <div className="entity-details-page__addon-operator-heading">
+                            <span className="entity-details-page__addon-operator-name">
+                              {operator.name}
+                            </span>
+                            <Label
+                              color={addonOperatorInstallStatusColor(install.status)}
+                              isCompact
+                              icon={
+                                install.status === 'installing' ||
+                                install.status === 'pending' ? (
+                                  <Spinner
+                                    size="sm"
+                                    aria-label={
+                                      install.status === 'installing'
+                                        ? `${operator.name} installing`
+                                        : `${operator.name} pending install`
+                                    }
+                                  />
+                                ) : undefined
+                              }
+                            >
+                              {addonOperatorInstallStatusLabel(install.status)}
+                            </Label>
+                          </div>
+                          <Content
+                            component="p"
+                            className="entity-details-page__addon-operator-version"
+                          >
+                            Version:{' '}
+                            {getClusterAddonOperatorResolvedVersion(
+                              operator,
+                              clusterVersionForAddons,
+                            )}
+                          </Content>
+                          <Content
+                            component="p"
+                            className="entity-details-page__addon-operator-description"
+                          >
+                            {operator.description}
+                          </Content>
+                          {requirementNote || includeNote ? (
+                            <div className="entity-details-page__addon-operator-notes">
+                              {requirementNote ? (
+                                <Label color="grey" isCompact>
+                                  {requirementNote}
+                                </Label>
+                              ) : null}
+                              {includeNote ? (
+                                <Label color="purple" isCompact>
+                                  {includeNote}
+                                </Label>
+                              ) : null}
+                            </div>
+                          ) : null}
+                          {install.errorMessage ? (
+                            <div className="entity-details-page__addon-operator-error">
+                              <Button
+                                variant="link"
+                                isInline
+                                onClick={() => {
+                                  setExpandedAddonOperatorIds((current) => {
+                                    const next = new Set(current)
+                                    if (next.has(operator.id)) {
+                                      next.delete(operator.id)
+                                    } else {
+                                      next.add(operator.id)
+                                    }
+                                    return next
+                                  })
+                                }}
+                              >
+                                {isErrorExpanded ? 'Hide error details' : 'Show error details'}
+                              </Button>
+                              {isErrorExpanded ? (
+                                <Content
+                                  component="p"
+                                  className="entity-details-page__addon-operator-error-body"
+                                >
+                                  {install.errorMessage}
+                                </Content>
+                              ) : null}
+                            </div>
+                          ) : null}
+                        </div>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            ) : (
+              <Content component="p" className="entity-details-page__addon-operator-empty">
+                None
+              </Content>
+            )}
+          </div>
+
+          {clusterConditions.length > 0 ? (
+            <div className="entity-details-page__conditions-band">
+              <InstanceConditionsSection
+                conditions={clusterConditions}
+                ariaLabel="Cluster conditions"
+              />
+            </div>
+          ) : null}
         </div>
 
         <div className="entity-details-page__rail-stack">

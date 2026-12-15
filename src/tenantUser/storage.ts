@@ -1,5 +1,6 @@
 import { DEMO_TENANT_LABEL } from '../demoTenant'
 import {
+  createDemoTenantClusterInstance04,
   DEMO_TENANT_BARE_METAL_INSTANCE_ID,
   DEMO_TENANT_BARE_METAL_INSTANCE_ID_02,
   DEMO_TENANT_BARE_METAL_INSTANCE_ID_03,
@@ -260,6 +261,10 @@ export function ensureTenantDemoInstances(
   ])
 
   const next = existing.filter((instance) => {
+    // Keep Add-on Operators provisioned detail demo (ocp-cluster-04).
+    if (instance.id === DEMO_TENANT_CLUSTER_INSTANCE_ID_04) {
+      return true
+    }
     if (retiredDemoIds.has(instance.id)) {
       return false
     }
@@ -281,6 +286,25 @@ export function getOrEnsureTenantUserInstances(
   organizationName?: string,
 ): TenantInstance[] {
   return ensureTenantDemoInstances(slug, organizationName ?? getDemoOrganizationName(slug))
+}
+
+/**
+ * Add-on Operators hub: keep a single provisioned cluster detail demo
+ * (ocp-cluster-04) even when Telus empty-state strips other cluster seeds.
+ */
+export function ensureAddonOperatorsProvisionedCluster(
+  slug: string,
+  organizationName?: string,
+): TenantInstance[] {
+  const orgName = organizationName ?? getDemoOrganizationName(slug)
+  const existing = ensureTenantDemoInstances(slug, orgName)
+  if (existing.some((instance) => instance.id === DEMO_TENANT_CLUSTER_INSTANCE_ID_04)) {
+    return existing
+  }
+
+  const next = [...existing, createDemoTenantClusterInstance04(orgName)]
+  setTenantUserInstances(slug, next)
+  return next
 }
 
 export function setTenantUserInstances(slug: string, instances: TenantInstance[]): void {

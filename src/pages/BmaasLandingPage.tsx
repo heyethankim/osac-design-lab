@@ -128,11 +128,11 @@ const LANDING_TOPICS: TopicCard[] = [
     id: TOPIC_ADDON_OPERATORS,
     title: 'Add-on Operators',
     description:
-      'Pre-install operators on cluster offerings, with Locked or Editable access for tenants at launch.',
+      'Publish operators in the provider catalog, then attach them to cluster offerings with Locked or Editable access at launch.',
     status: 'In progress',
     authors: 'Ethan Kim',
-    updated: 'December 14, 2026',
-    personas: ['Tenant Admin'],
+    updated: 'December 15, 2026',
+    personas: ['Provider Admin', 'Tenant Admin'],
     designs: designsForTopic(TOPIC_ADDON_OPERATORS),
   },
   {
@@ -167,7 +167,7 @@ const LANDING_TOPICS: TopicCard[] = [
     ],
     fixVersion: '0.6',
     authors: 'Ethan Kim',
-    updated: 'December 10, 2026',
+    updated: 'December 15, 2026',
     personas: ['Provider Admin', 'Tenant Admin', 'Tenant User'],
     designs: designsForTopic(TOPIC_NOTIFICATIONS),
   },
@@ -265,6 +265,20 @@ const LANDING_TOPICS: TopicCard[] = [
     designs: designsForTopic(TOPIC_FULL_VS_MAX_WIDTH),
   },
 ]
+
+/** Parse landing `updated` labels like `December 14, 2026` for newest-first sort. */
+function topicUpdatedTimestamp(updated: string): number {
+  const parsed = Date.parse(updated)
+  return Number.isFinite(parsed) ? parsed : 0
+}
+
+function compareTopicsByUpdatedDesc(left: TopicCard, right: TopicCard): number {
+  const byDate = topicUpdatedTimestamp(right.updated) - topicUpdatedTimestamp(left.updated)
+  if (byDate !== 0) {
+    return byDate
+  }
+  return left.title.localeCompare(right.title)
+}
 
 function topicSearchHaystack(topic: TopicCard): string {
   return [
@@ -561,7 +575,10 @@ export function BmaasLandingPage() {
 
   const topicsByStatus = TOPIC_STATUS_SECTIONS.map((status) => ({
     status,
-    topics: filteredTopics.filter((topic) => topic.status === status),
+    topics: filteredTopics
+      .filter((topic) => topic.status === status)
+      .slice()
+      .sort(compareTopicsByUpdatedDesc),
   })).filter((section) => section.topics.length > 0)
 
   const setSearchValue = (value: string) => {

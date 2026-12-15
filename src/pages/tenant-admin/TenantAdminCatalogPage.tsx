@@ -55,6 +55,7 @@ import {
 } from '../../catalog/catalogFilterSummary'
 import { getCatalogViewMode, setCatalogViewMode, type CatalogViewMode } from '../../catalog/viewMode'
 import {
+  TOPIC_ADDON_OPERATORS,
   TOPIC_MULTI_SERVICE_CATALOG,
   TOPIC_TENANT_CONTEXT_SWITCHER,
 } from '../../designHub/topics'
@@ -62,6 +63,7 @@ import { PillFilterSelect } from '../../components/shared/PillFilterSelect'
 import {
   findCatalogItemByWorkspaceParam,
   getWorkspaceCatalogItemParam,
+  getWorkspaceServiceParam,
   getWorkspaceTopicParam,
   syncWorkspaceCatalogItemParam,
   WORKSPACE_DESIGN_PARAM,
@@ -130,6 +132,15 @@ const CATALOG_ITEM_CREATE_REVEAL_MS = 1600
 
 type CatalogServiceTabId = CatalogServiceId
 
+function isCatalogServiceTabId(value: string | null | undefined): value is CatalogServiceTabId {
+  return (
+    value === 'baremetal' ||
+    value === 'cluster' ||
+    value === 'models' ||
+    value === 'virtual-machine'
+  )
+}
+
 type TenantAdminCatalogPageProps = {
   organization: RegisteredOrganization
   catalogDraft: ProviderCatalogDraft | null
@@ -175,6 +186,8 @@ function toLaunchCatalogDraft(
     hostTypeLabel: item.hostTypeLabel,
     clusterNodeTopologyMode: item.clusterNodeTopologyMode,
     clusterTopology: item.clusterTopology,
+    addonOperators: item.addonOperators,
+    addonOperatorsMode: item.addonOperatorsMode,
     fieldPolicies: item.fieldPolicies,
     status: item.status === 'Unpublished' ? 'unpublished' : 'live',
   }
@@ -266,7 +279,8 @@ function TenantAdminCatalogOriginLine({
 
 function getCatalogLaunchActionLabel(topicId: string | null): string {
   return topicId === TOPIC_MULTI_SERVICE_CATALOG ||
-    topicId === TOPIC_TENANT_CONTEXT_SWITCHER
+    topicId === TOPIC_TENANT_CONTEXT_SWITCHER ||
+    topicId === TOPIC_ADDON_OPERATORS
     ? 'Provision instance'
     : LAUNCH_INSTANCE_WIZARD_DEMO.launchInstanceLabel
 }
@@ -355,10 +369,12 @@ export function TenantAdminCatalogPage({
   const [searchParams, setSearchParams] = useSearchParams()
   const topicId = getWorkspaceTopicParam(searchParams)
   const designParam = searchParams.get(WORKSPACE_DESIGN_PARAM)?.trim()
+  const serviceParam = getWorkspaceServiceParam(searchParams)
   const isCatalogDesign2 =
     designParam === '2' &&
     (topicId === TOPIC_MULTI_SERVICE_CATALOG ||
       topicId === TOPIC_TENANT_CONTEXT_SWITCHER ||
+      topicId === TOPIC_ADDON_OPERATORS ||
       !topicId)
   const launchActionLabel = getCatalogLaunchActionLabel(topicId)
   const [catalogItems, setCatalogItems] = useState(() =>
@@ -370,7 +386,9 @@ export function TenantAdminCatalogPage({
     () => new Set(initialServiceFilters.length > 0 ? initialServiceFilters : ['baremetal']),
   )
   const knownServiceFiltersRef = useRef(new Set(initialServiceFilters))
-  const [activeServiceTab, setActiveServiceTab] = useState<CatalogServiceTabId>('baremetal')
+  const [activeServiceTab, setActiveServiceTab] = useState<CatalogServiceTabId>(() =>
+    isCatalogServiceTabId(serviceParam) ? serviceParam : 'baremetal',
+  )
   const [selectedStatus, setSelectedStatus] = useState<'all' | 'Live' | 'Unpublished'>('all')
   const [searchValue, setSearchValue] = useState('')
   const [selectedCatalogItem, setSelectedCatalogItem] =
@@ -726,9 +744,18 @@ export function TenantAdminCatalogPage({
   }, [openCatalogItemKey, catalogItems, onOpenCatalogItemConsumed])
 
   useEffect(() => {
+    if (isCatalogServiceTabId(serviceParam)) {
+      setActiveServiceTab(serviceParam)
+    }
+  }, [serviceParam])
+
+  useEffect(() => {
     const match = findCatalogItemByWorkspaceParam(catalogItems, itemParam)
     if (match) {
       setSelectedCatalogItem(match)
+      if (isCatalogDesign2) {
+        setActiveServiceTab(match.serviceId)
+      }
       if (!isWizardOpen) {
         setIsDetailsDrawerOpen(true)
       }
@@ -738,7 +765,7 @@ export function TenantAdminCatalogPage({
     if (!itemParam) {
       setIsDetailsDrawerOpen(false)
     }
-  }, [itemParam, catalogItems, isWizardOpen])
+  }, [itemParam, catalogItems, isWizardOpen, isCatalogDesign2])
 
   const openLaunchWizard = (item: TenantCatalogGovernanceItemWithNetworking) => {
     if (item.status === 'Unpublished') {

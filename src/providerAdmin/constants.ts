@@ -3,6 +3,7 @@ export type ProviderAdminNavId =
   | 'catalog'
   | 'catalog-instance-types'
   | 'catalog-disk-images'
+  | 'catalog-addon-operators'
   | 'services-baremetal'
   | 'services-clusters'
   | 'services-models'

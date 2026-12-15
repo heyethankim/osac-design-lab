@@ -11,10 +11,12 @@ describe('platform announcements', () => {
     resetPlatformAnnouncementsStore()
   })
 
-  it('seeds a demo maintenance announcement', () => {
+  it('seeds demo platform broadcasts', () => {
     const items = listPlatformAnnouncements()
-    expect(items.length).toBeGreaterThan(0)
-    expect(items[0]?.title).toMatch(/maintenance/i)
+    expect(items.length).toBeGreaterThanOrEqual(4)
+    expect(items.some((item) => /maintenance/i.test(item.title))).toBe(true)
+    expect(items.some((item) => /TLS|certificate/i.test(item.title))).toBe(true)
+    expect(items.some((item) => /storage/i.test(item.title))).toBe(true)
   })
 
   it('prepends a new broadcast', () => {

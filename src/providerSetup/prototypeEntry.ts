@@ -4,6 +4,8 @@ import {
   DEMO_CATALOG_ITEM_IDS,
 } from '../catalog/catalogItemDescriptions'
 import {
+  CLUSTER_ADDON_OPERATORS_CATALOG_ITEM_ID,
+  CLUSTER_ADDON_OPERATORS_DISPLAY_NAME,
   CLUSTER_NODE_SETS_CATALOG_ITEM_ID,
   CLUSTER_NODE_SETS_DISPLAY_NAME,
   CLUSTER_NODE_SETS_RATE_CARD,
@@ -104,6 +106,7 @@ export const DEMO_CATALOG_ITEM_ORDER = [
   BARE_METAL_GPU_CATALOG_ITEM_ID,
   BARE_METAL_AI_INFERENCE_CATALOG_ITEM_ID,
   CLUSTER_NODE_SETS_CATALOG_ITEM_ID,
+  CLUSTER_ADDON_OPERATORS_CATALOG_ITEM_ID,
   VM_NETWORK_ATTACHMENTS_CATALOG_ITEM_ID,
   VM_GENERAL_PURPOSE_CATALOG_ITEM_ID,
   MODEL_SERVING_CATALOG_ITEM_ID,
@@ -243,6 +246,39 @@ export function createClusterNodeSetsCatalogDraft(): ProviderCatalogDraft {
   }
 }
 
+/** Editable add-on operators offering for Add-on Operators → Provision instance. */
+export function createClusterAddonOperatorsCatalogDraft(): ProviderCatalogDraft {
+  return {
+    catalogItemId: CLUSTER_ADDON_OPERATORS_CATALOG_ITEM_ID,
+    templateRefId: CLUSTER_NODE_SETS_TEMPLATE_REF_ID,
+    templateName: CLUSTER_NODE_SETS_TEMPLATE_NAME,
+    displayName: CLUSTER_ADDON_OPERATORS_DISPLAY_NAME,
+    description: CATALOG_ITEM_DESCRIPTIONS_BY_ID[DEMO_CATALOG_ITEM_IDS.clusterAddonOperators],
+    scope: 'global-public',
+    rateCard: CLUSTER_NODE_SETS_RATE_CARD,
+    serviceId: 'cluster',
+    instanceTypeId: 'ocp-small',
+    instanceTypeLabel: 'OpenShift small',
+    diskImageId: DEFAULT_CLUSTER_CATALOG_VERSION_ID,
+    diskImageLabel: formatClusterPlatformLabel(DEFAULT_CLUSTER_CATALOG_VERSION_ID),
+    clusterVersionMode: 'locked',
+    nodeSetId: DEFAULT_CLUSTER_NODE_SET_ID,
+    nodeSetLabel: formatClusterNodeSetLabel(DEFAULT_CLUSTER_NODE_SET_ID),
+    hostTypeId: DEFAULT_CLUSTER_HOST_TYPE_ID,
+    hostTypeLabel: formatClusterHostTypeLabel(DEFAULT_CLUSTER_HOST_TYPE_ID),
+    clusterNodeTopologyMode: 'locked',
+    clusterTopology: DEFAULT_CLUSTER_TOPOLOGY_NODE_SETS.map((row) => ({ ...row })),
+    addonOperatorsMode: 'editable',
+    addonOperators: [
+      { operatorId: 'nvidia-gpu-operator', mode: 'optional-default' },
+      { operatorId: 'node-feature-discovery', mode: 'optional-default' },
+    ],
+    networkPolicy: createAllEditableCatalogNetworkPolicy(),
+    status: 'live',
+    createdAt: new Date().toISOString(),
+  }
+}
+
 /** Draft helper for Virtual Machine network-attachments offering. */
 export function createVmNetworkAttachmentsCatalogDraft(): ProviderCatalogDraft {
   return {
@@ -329,6 +365,10 @@ function hasClusterNodeSetsCatalogItem(items: ProviderCatalogDraft[]): boolean {
   return hasCatalogItemId(items, CLUSTER_NODE_SETS_CATALOG_ITEM_ID)
 }
 
+function hasClusterAddonOperatorsCatalogItem(items: ProviderCatalogDraft[]): boolean {
+  return hasCatalogItemId(items, CLUSTER_ADDON_OPERATORS_CATALOG_ITEM_ID)
+}
+
 function hasVmNetworkAttachmentsCatalogItem(items: ProviderCatalogDraft[]): boolean {
   return (
     hasCatalogItemId(items, VM_NETWORK_ATTACHMENTS_CATALOG_ITEM_ID) ||
@@ -377,6 +417,11 @@ export function ensureProviderCatalogDemoItems(): ProviderCatalogDraft[] {
       })
       items = getProviderCatalogItems()
     }
+  }
+
+  if (!hasClusterAddonOperatorsCatalogItem(items)) {
+    addProviderCatalogItem(createClusterAddonOperatorsCatalogDraft())
+    items = getProviderCatalogItems()
   }
 
   if (!hasVmNetworkAttachmentsCatalogItem(items)) {
@@ -454,6 +499,7 @@ export function isProviderAdminNavId(value: string | null): value is ProviderAdm
     value === 'catalog' ||
     value === 'catalog-instance-types' ||
     value === 'catalog-disk-images' ||
+    value === 'catalog-addon-operators' ||
     value === 'services-baremetal' ||
     value === 'services-clusters' ||
     value === 'services-models' ||

@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   Alert,
+  AlertActionCloseButton,
+  AlertActionLink,
   Badge,
   Button,
   Content,
@@ -51,15 +54,22 @@ import { RequestedByDisplay } from '../components/quotaNotifications/RequestedBy
 import { getOrganizationNameInitial } from '../providerAdmin/organizations'
 import {
   DEFAULTS_TABLE_DIMENSION_IDS,
+  PLATFORM_PHYSICAL_CAPACITY,
   TENANT_QUOTA_ALLOCATIONS,
   createEmptyQuotaLimits,
   formatQuotaLimitValue,
   getQuotaDimension,
   getQuotaDomain,
+  totalGpuLimit,
   type QuotaDimensionId,
   type QuotaDomainId,
   type QuotaLimits,
 } from '../quotaNotifications/demoData'
+import {
+  WORKSPACE_QUOTA_FOCUS_PLATFORM_GPU,
+  getWorkspaceQuotaFocusParam,
+  syncWorkspaceQuotaFocusParam,
+} from '../shared/workspaceNavUrl'
 import {
   clearPlatformDefaultLimit,
   getPlatformDefaultLimits,
@@ -232,7 +242,12 @@ type TableSortState = {
   direction: 'asc' | 'desc' | null
 }
 
+const PLATFORM_GPU_FOCUS_DIMENSIONS: readonly QuotaDimensionId[] = ['gpuH100', 'gpuA100']
+
 export function ProviderAdminQuotasPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const quotaFocus = getWorkspaceQuotaFocusParam(searchParams)
+  const isPlatformGpuFocus = quotaFocus === WORKSPACE_QUOTA_FOCUS_PLATFORM_GPU
   const [activeTab, setActiveTab] = useState<QuotasTabId>('defaults')
   const [defaultLimits, setDefaultLimits] = useState<QuotaLimits>(() => getPlatformDefaultLimits())
   const [selectedTenantId, setSelectedTenantId] = useState(TENANT_QUOTA_ALLOCATIONS[0].tenantId)
@@ -246,7 +261,11 @@ export function ProviderAdminQuotasPage() {
     useState<QuotaDimensionId | null>(null)
   const [highlightedOverrideDimensionId, setHighlightedOverrideDimensionId] =
     useState<QuotaDimensionId | null>(null)
+  const [focusedDefaultDimensionIds, setFocusedDefaultDimensionIds] = useState<
+    ReadonlySet<QuotaDimensionId>
+  >(() => new Set())
   const highlightClearTimeoutRef = useRef<number | null>(null)
+  const appliedQuotaFocusRef = useRef<string | null>(null)
   const [limitModal, setLimitModal] = useState<LimitModalState | null>(null)
   const [modalServiceId, setModalServiceId] = useState<QuotaDomainId>('vmaas')
   const [modalDimensionId, setModalDimensionId] = useState<QuotaDimensionId>('vcpu')
@@ -294,6 +313,46 @@ export function ProviderAdminQuotasPage() {
     }
   }, [])
 
+  useEffect(() => {
+    if (!isPlatformGpuFocus) {
+      if (appliedQuotaFocusRef.current != null) {
+        appliedQuotaFocusRef.current = null
+        setFocusedDefaultDimensionIds(new Set())
+      }
+      return
+    }
+
+    if (appliedQuotaFocusRef.current === quotaFocus) {
+      return
+    }
+    appliedQuotaFocusRef.current = quotaFocus
+    setActiveTab('defaults')
+    setDefaultsServiceFilter('vmaas')
+    setDefaultsLimitFilter('all')
+    setDefaultsSearch('GPU')
+    setFocusedDefaultDimensionIds(new Set(PLATFORM_GPU_FOCUS_DIMENSIONS))
+    setHighlightedDefaultDimensionId(null)
+    setHighlightedOverrideDimensionId(null)
+    setStatusMessage(null)
+  }, [isPlatformGpuFocus, quotaFocus])
+
+  const clearQuotaFocus = () => {
+    appliedQuotaFocusRef.current = null
+    setFocusedDefaultDimensionIds(new Set())
+    setDefaultsSearch('')
+    setDefaultsServiceFilter('all')
+    syncWorkspaceQuotaFocusParam(setSearchParams, null, { replace: true })
+  }
+
+  const openTenantGpuReview = () => {
+    setActiveTab('tenants')
+    setTenantsServiceFilter('vmaas')
+    setTenantsSearch('GPU')
+    setTenantsStatusFilter('all')
+    setTenantsOverrideFilter('all')
+    setFocusedDefaultDimensionIds(new Set(PLATFORM_GPU_FOCUS_DIMENSIONS))
+  }
+
   const clearRowHighlights = () => {
     if (highlightClearTimeoutRef.current != null) {
       window.clearTimeout(highlightClearTimeoutRef.current)
@@ -302,6 +361,10 @@ export function ProviderAdminQuotasPage() {
     setHighlightedDefaultDimensionId(null)
     setHighlightedOverrideDimensionId(null)
   }
+
+  const platformGpuCapacity = totalGpuLimit(PLATFORM_PHYSICAL_CAPACITY)
+  const platformGpuAssigned = platformGpuCapacity
+  const defaultGpuH100 = defaultLimits.gpuH100
 
   const scheduleRowHighlight = (
     dimensionId: QuotaDimensionId,
@@ -853,6 +916,25 @@ export function ProviderAdminQuotasPage() {
         lede="Default limits, tenant overrides, and quota change requests across the platform."
       />
 
+      {isPlatformGpuFocus ? (
+        <Alert
+          variant="warning"
+          isInline
+          title={`Platform GPUs full · ${platformGpuAssigned}/${platformGpuCapacity}`}
+          className="provider-admin-quotas__focus-alert"
+          actionClose={<AlertActionCloseButton onClose={clearQuotaFocus} title="Dismiss" />}
+          actionLinks={
+            <AlertActionLink onClick={openTenantGpuReview}>Review tenant usage</AlertActionLink>
+          }
+        >
+          <Content component="p">
+            {PLATFORM_PHYSICAL_CAPACITY.gpuH100} H100 + {PLATFORM_PHYSICAL_CAPACITY.gpuA100} A100
+            assigned. New GPU profiles blocked. Defaults ({defaultGpuH100} H100) don&apos;t change
+            pool size.
+          </Content>
+        </Alert>
+      ) : null}
+
       <Tabs
         activeKey={activeTab}
         onSelect={handleTabSelect}
@@ -998,7 +1080,10 @@ export function ProviderAdminQuotasPage() {
                   {sortedDefaultRows.map((row) => (
                     <Tr
                       key={row.dimensionId}
-                      isRowSelected={row.dimensionId === highlightedDefaultDimensionId}
+                      isRowSelected={
+                        row.dimensionId === highlightedDefaultDimensionId ||
+                        focusedDefaultDimensionIds.has(row.dimensionId)
+                      }
                     >
                       <Td dataLabel="Resource">
                         <Content component="p" className="provider-admin-quotas__primary-cell">
@@ -1256,7 +1341,10 @@ export function ProviderAdminQuotasPage() {
                     return (
                       <Tr
                         key={row.dimensionId}
-                        isRowSelected={row.dimensionId === highlightedOverrideDimensionId}
+                        isRowSelected={
+                          row.dimensionId === highlightedOverrideDimensionId ||
+                          focusedDefaultDimensionIds.has(row.dimensionId)
+                        }
                       >
                         <Td dataLabel="Resource">
                           <Content component="p" className="provider-admin-quotas__primary-cell">
