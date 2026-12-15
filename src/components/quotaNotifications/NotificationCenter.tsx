@@ -25,111 +25,30 @@ import {
 } from '@patternfly/react-core'
 import { EllipsisVIcon } from '@patternfly/react-icons/dist/esm/icons/ellipsis-v-icon'
 import {
-  DEMO_NOTIFICATIONS,
   type DemoNotification,
   type NotificationPersona,
 } from '../../quotaNotifications/demoData'
-import { listPlatformAnnouncements } from '../../quotaNotifications/platformAnnouncements'
+import {
+  listInboxNotifications,
+  notificationsNavForPersona,
+  sanitizeNotificationNavTarget,
+} from '../../quotaNotifications/notificationsInbox'
+
+export type NotificationNavigateOptions = {
+  /** Open Notifications → Alerts detail for this id. */
+  notificationId?: string
+}
 
 type NotificationCenterProps = {
   persona: NotificationPersona
-  onNavigate?: (navTarget: string) => void
+  onNavigate?: (navTarget: string, options?: NotificationNavigateOptions) => void
   /** PatternFly masthead: keep ToolbarItem `selected` in sync with the drawer. */
   onExpandedChange?: (isExpanded: boolean) => void
 }
 
-/** Never deep-link the drawer to Overview — every persona has a concrete destination. */
-function notificationsPageForPersona(persona: NotificationPersona): string {
-  switch (persona) {
-    case 'provider-admin':
-    case 'tenant-admin':
-      return 'administration-notifications'
-    case 'tenant-user':
-      return 'notifications'
-  }
-}
-
-function sanitizeNotificationNavTarget(
-  persona: NotificationPersona,
-  navTarget: string,
-): string {
-  const trimmed = navTarget.trim()
-  if (!trimmed || trimmed === 'overview') {
-    return notificationsPageForPersona(persona)
-  }
-
-  // Map short aliases to each persona's real workspace nav ids.
-  // Tenant Admin has no bare `notifications` route — that id falls through to Overview.
-  if (persona === 'tenant-admin') {
-    if (trimmed === 'notifications') {
-      return 'administration-notifications'
-    }
-    if (trimmed === 'quotas') {
-      return 'administration-quotas'
-    }
-  }
-  if (persona === 'provider-admin') {
-    if (trimmed === 'notifications') {
-      return 'administration-notifications'
-    }
-    if (trimmed === 'quotas') {
-      return 'administration-quotas'
-    }
-    if (trimmed.startsWith('services-')) {
-      return 'catalog'
-    }
-  }
-  if (persona === 'tenant-user' && trimmed === 'administration-notifications') {
-    return 'notifications'
-  }
-
-  return trimmed
-}
-
-function announcementsAsInboxItems(
-  persona: Exclude<NotificationPersona, 'provider-admin'>,
-): DemoNotification[] {
-  const navTarget = notificationsPageForPersona(persona)
-  return listPlatformAnnouncements().map((announcement) => ({
-    id: announcement.id,
-    persona,
-    severity:
-      announcement.severity === 'critical'
-        ? 'critical'
-        : announcement.severity === 'warning'
-          ? 'warning'
-          : 'info',
-    title: announcement.title,
-    description: announcement.body,
-    timestamp: announcement.timestampLabel,
-    attentionNeeded: announcement.severity !== 'info',
-    unread: true,
-    actionLabel: 'Open Notifications',
-    navTarget,
-  }))
-}
-
-function inboxItemsForPersona(persona: NotificationPersona): DemoNotification[] {
-  const personaItems = DEMO_NOTIFICATIONS.filter((item) => item.persona === persona).map(
-    (item) => ({
-      ...item,
-      navTarget: sanitizeNotificationNavTarget(persona, item.navTarget),
-    }),
-  )
-
-  // Provider Admin authors platform announcements on Notifications — keep the PA
-  // drawer ops/capacity-only so it does not mirror tenant inboxes.
-  if (persona === 'provider-admin') {
-    return personaItems
-  }
-
-  // Tenants receive broadcasts; deep-link to that role's Notifications page.
-  return [...personaItems, ...announcementsAsInboxItems(persona)]
-}
-
 function severityVariant(
   severity: DemoNotification['severity'],
-): 'danger' | 'warning' | 'info' | 'success' | 'custom' {
+): 'danger' | 'warning' | 'success' | 'custom' {
   switch (severity) {
     case 'critical':
       return 'danger'
@@ -138,21 +57,16 @@ function severityVariant(
     case 'success':
       return 'success'
     default:
-      return 'info'
+      return 'custom'
   }
 }
 
-/** Bottom edge of masthead (+ design-hub banner when present), for OCP-style under-masthead drawer. */
 function measureMastheadBottom(): number {
   const masthead = document.querySelector('.pf-v6-c-masthead')
-  if (masthead instanceof HTMLElement) {
-    return Math.ceil(masthead.getBoundingClientRect().bottom)
+  if (!masthead) {
+    return 69
   }
-  const banner = document.querySelector('.bmaas-design-hub-banner')
-  if (banner instanceof HTMLElement) {
-    return Math.ceil(banner.getBoundingClientRect().bottom + 69)
-  }
-  return 69
+  return Math.ceil(masthead.getBoundingClientRect().bottom)
 }
 
 export function NotificationCenter({
@@ -186,7 +100,7 @@ export function NotificationCenter({
 
   const items = useMemo(() => {
     void announcementTick
-    return inboxItemsForPersona(persona)
+    return listInboxNotifications(persona)
       .filter((item) => !dismissedIds.has(item.id))
       .map((item) => (readIds.has(item.id) ? { ...item, unread: false } : item))
   }, [persona, announcementTick, dismissedIds, readIds])
@@ -265,7 +179,13 @@ export function NotificationCenter({
     setDismissedIds((current) => new Set([...current, ...items.map((item) => item.id)]))
   }
 
-  const handleAction = (item: DemoNotification) => {
+  const handleOpenDetail = (item: DemoNotification) => {
+    handleMarkAsRead(item)
+    setIsOpen(false)
+    onNavigate?.(notificationsNavForPersona(persona), { notificationId: item.id })
+  }
+
+  const handleOpenRelated = (item: DemoNotification) => {
     handleMarkAsRead(item)
     setIsOpen(false)
     onNavigate?.(sanitizeNotificationNavTarget(persona, item.navTarget))
@@ -281,7 +201,7 @@ export function NotificationCenter({
             variant={severityVariant(item.severity)}
             isRead={!item.unread}
             isHoverable
-            onClick={() => handleAction(item)}
+            onClick={() => handleOpenDetail(item)}
           >
             <NotificationDrawerListItemHeader
               variant={severityVariant(item.severity)}
@@ -340,7 +260,7 @@ export function NotificationCenter({
                   isInline
                   onClick={(event) => {
                     event.stopPropagation()
-                    handleAction(item)
+                    handleOpenRelated(item)
                   }}
                 >
                   {item.actionLabel}
@@ -357,25 +277,21 @@ export function NotificationCenter({
     isOpen && typeof document !== 'undefined'
       ? createPortal(
           <>
-            <button
-              type="button"
+            <div
               className="osac-notification-center__backdrop"
-              style={{ top: panelTop }}
-              aria-label="Close notifications"
               onClick={() => handleOpenChange(false)}
+              aria-hidden
             />
             <aside
               className="osac-notification-center__panel"
               style={{ top: panelTop }}
-              role="dialog"
-              aria-modal="true"
-              aria-label="Notifications"
+              aria-label="Notification drawer"
             >
               <NotificationDrawer className="osac-notification-center__drawer">
                 <NotificationDrawerHeader
                   title="Notifications"
-                  customText={unreadCount > 0 ? `${unreadCount} unread` : undefined}
                   onClose={() => handleOpenChange(false)}
+                  customText={unreadCount > 0 ? `${unreadCount} unread` : undefined}
                 >
                   {items.length > 0 ? (
                     <Dropdown
@@ -389,7 +305,6 @@ export function NotificationCenter({
                           variant="plain"
                           isExpanded={isHeaderKebabOpen}
                           aria-label="Notification drawer actions"
-                          className="osac-notification-center__header-kebab"
                           onClick={() => setIsHeaderKebabOpen((open) => !open)}
                           icon={<EllipsisVIcon />}
                         />
@@ -415,7 +330,7 @@ export function NotificationCenter({
                       isInline
                       onClick={() => {
                         handleOpenChange(false)
-                        onNavigate(notificationsPageForPersona(persona))
+                        onNavigate(notificationsNavForPersona(persona))
                       }}
                     >
                       Manage notification rules

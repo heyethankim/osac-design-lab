@@ -53,7 +53,10 @@ type TenantShellProps = {
   children?: ReactNode
   showNavigation?: boolean
   activeNavId?: string
-  onNavChange?: (navId: string) => void
+  onNavChange?: (
+    navId: string,
+    options?: { notificationId?: string },
+  ) => void
   disabledNavIds?: string[]
   isOnboardingLayout?: boolean
   organizationSlug?: string
@@ -244,7 +247,7 @@ export function TenantShell({
                     <NotificationCenter
                       persona={notificationPersona}
                       onExpandedChange={setIsNotificationDrawerExpanded}
-                      onNavigate={(navTarget) => onNavChange?.(navTarget)}
+                      onNavigate={(navTarget, options) => onNavChange?.(navTarget, options)}
                     />
                   </ToolbarItem>
                 ) : null}

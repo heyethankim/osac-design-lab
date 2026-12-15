@@ -6,6 +6,9 @@ export const WORKSPACE_CATALOG_ITEM_PARAM = 'item'
 /** Query key for an open service instance detail page (instance name or id). */
 export const WORKSPACE_INSTANCE_PARAM = 'instance'
 
+/** Query key for an open notification alert detail (`Notifications → Alerts`). */
+export const WORKSPACE_NOTIFICATION_PARAM = 'notification'
+
 /** Query key for an open tenant detail page on Administration → Tenants. */
 export const WORKSPACE_ORGANIZATION_PARAM = 'tenant'
 
@@ -76,6 +79,8 @@ export type SyncWorkspaceNavOptions = NavigateOptions & {
    * (or any section) returns to the list view instead of keeping a detail open.
    */
   showLanding?: boolean
+  /** Open a notification inbox detail, or `null` to clear `?notification=`. */
+  notificationId?: string | null
 }
 
 function isWorkspaceAction(value: string | null | undefined): value is WorkspaceAction {
@@ -99,6 +104,42 @@ export function getWorkspaceOrganizationParam(searchParams: URLSearchParams): st
 export function getWorkspaceInstanceParam(searchParams: URLSearchParams): string | null {
   const value = searchParams.get(WORKSPACE_INSTANCE_PARAM)?.trim()
   return value || null
+}
+
+export function getWorkspaceNotificationParam(searchParams: URLSearchParams): string | null {
+  const value = searchParams.get(WORKSPACE_NOTIFICATION_PARAM)?.trim()
+  return value || null
+}
+
+export function isNotificationsWorkspaceNav(navId: string): boolean {
+  return navId === 'administration-notifications' || navId === 'notifications'
+}
+
+/** Open or close a notification alert detail via `?notification=`. */
+export function syncWorkspaceNotificationParam(
+  setSearchParams: SetURLSearchParams,
+  notificationId: string | null,
+  options?: NavigateOptions,
+): void {
+  setSearchParams((current) => {
+    const currentId = current.get(WORKSPACE_NOTIFICATION_PARAM)
+    if (!notificationId) {
+      if (!currentId) {
+        return current
+      }
+      const next = new URLSearchParams(current)
+      next.delete(WORKSPACE_NOTIFICATION_PARAM)
+      return next
+    }
+
+    if (currentId === notificationId) {
+      return current
+    }
+
+    const next = new URLSearchParams(current)
+    next.set(WORKSPACE_NOTIFICATION_PARAM, notificationId)
+    return next
+  }, options)
 }
 
 export function getWorkspaceActionParam(searchParams: URLSearchParams): WorkspaceAction | null {
@@ -284,13 +325,16 @@ export function syncWorkspaceNavParam(
   options?: SyncWorkspaceNavOptions,
 ): void {
   const showLanding = options?.showLanding === true
-  const { showLanding: _showLanding, ...navigateOptions } = options ?? {}
+  const notificationId = options?.notificationId
+  const { showLanding: _showLanding, notificationId: _notificationId, ...navigateOptions } =
+    options ?? {}
 
   setSearchParams((current) => {
     const navMatches = current.get('nav') === navId
     const hasItem = current.has(WORKSPACE_CATALOG_ITEM_PARAM)
     const hasInstance = current.has(WORKSPACE_INSTANCE_PARAM)
     const hasTenant = current.has(WORKSPACE_ORGANIZATION_PARAM)
+    const currentNotification = current.get(WORKSPACE_NOTIFICATION_PARAM)
     const action = getWorkspaceActionParam(current)
     const shouldClearItem = showLanding || navId !== 'catalog'
     const shouldClearInstance = showLanding || !isServicesWorkspaceNav(navId)
@@ -301,14 +345,22 @@ export function syncWorkspaceNavParam(
       (action === WORKSPACE_ACTION_REGISTER_TENANT && navId !== 'administration-organizations') ||
       (action === WORKSPACE_ACTION_CREATE_SERVICE_ACCOUNT &&
         navId !== 'administration-service-accounts')
+    const shouldSetNotification = typeof notificationId === 'string' && notificationId.length > 0
+    const shouldClearNotification =
+      !shouldSetNotification &&
+      (showLanding || !isNotificationsWorkspaceNav(navId) || notificationId === null)
     const hasAction = Boolean(action)
+    const notificationNeedsUpdate = shouldSetNotification
+      ? currentNotification !== notificationId
+      : shouldClearNotification && Boolean(currentNotification)
 
     if (
       navMatches &&
       !(shouldClearItem && hasItem) &&
       !(shouldClearInstance && hasInstance) &&
       !(shouldClearTenant && hasTenant) &&
-      !(shouldClearAction && hasAction)
+      !(shouldClearAction && hasAction) &&
+      !notificationNeedsUpdate
     ) {
       return current
     }
@@ -326,6 +378,11 @@ export function syncWorkspaceNavParam(
     }
     if (shouldClearAction) {
       next.delete(WORKSPACE_ACTION_PARAM)
+    }
+    if (shouldSetNotification) {
+      next.set(WORKSPACE_NOTIFICATION_PARAM, notificationId)
+    } else if (shouldClearNotification) {
+      next.delete(WORKSPACE_NOTIFICATION_PARAM)
     }
     return next
   }, navigateOptions)
@@ -440,6 +497,9 @@ export function buildTenantAdminCatalogPath(options?: {
   tenant?: string
   topic?: string
   design?: string
+  /** Design 2 service tab (`baremetal`, `cluster`, …). */
+  service?: string
+  item?: string
   fromDesignHub?: boolean
 }): string {
   const tenant = options?.tenant?.trim() || 'northsummit'
@@ -454,6 +514,12 @@ export function buildTenantAdminCatalogPath(options?: {
   }
   if (options?.design) {
     params.set(WORKSPACE_DESIGN_PARAM, options.design)
+  }
+  if (options?.service?.trim()) {
+    params.set(WORKSPACE_SERVICE_PARAM, options.service.trim())
+  }
+  if (options?.item?.trim()) {
+    params.set(WORKSPACE_CATALOG_ITEM_PARAM, options.item.trim())
   }
   return `/tenant-admin/${tenant}/workspace?${params.toString()}`
 }
@@ -556,6 +622,7 @@ export function buildTenantAdminWorkspacePath(options?: {
   nav?: string
   topic?: string
   design?: string
+  instance?: string
   fromDesignHub?: boolean
 }): string {
   const tenant = options?.tenant?.trim() || 'northsummit'
@@ -570,6 +637,9 @@ export function buildTenantAdminWorkspacePath(options?: {
   }
   if (options?.design) {
     params.set(WORKSPACE_DESIGN_PARAM, options.design)
+  }
+  if (options?.instance?.trim()) {
+    params.set(WORKSPACE_INSTANCE_PARAM, options.instance.trim())
   }
   return `/tenant-admin/${tenant}/workspace?${params.toString()}`
 }

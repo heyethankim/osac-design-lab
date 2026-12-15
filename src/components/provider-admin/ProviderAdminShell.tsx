@@ -63,7 +63,10 @@ type ProviderAdminShellProps = {
   children: ReactNode
   showNavigation?: boolean
   activeNavId?: ProviderAdminNavId
-  onNavChange?: (navId: ProviderAdminNavId) => void
+  onNavChange?: (
+    navId: ProviderAdminNavId,
+    options?: { notificationId?: string },
+  ) => void
   workspaceTransition?: WorkspaceTransition
   /** When `2`, use Navigation structure Design 2 IA. */
   design?: '1' | '2'
@@ -141,8 +144,8 @@ export function ProviderAdminShell({
                   <NotificationCenter
                     persona="provider-admin"
                     onExpandedChange={setIsNotificationDrawerExpanded}
-                    onNavigate={(navTarget) =>
-                      onNavChange?.(navTarget as ProviderAdminNavId)
+                    onNavigate={(navTarget, options) =>
+                      onNavChange?.(navTarget as ProviderAdminNavId, options)
                     }
                   />
                 </ToolbarItem>

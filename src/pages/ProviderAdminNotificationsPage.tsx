@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
+  Badge,
   Button,
   Content,
   Form,
@@ -20,9 +22,13 @@ import {
 import { PlusIcon } from '@patternfly/react-icons/dist/esm/icons/plus-icon'
 import { ProviderAdminWorkspacePageHeader } from '../components/provider-admin/ProviderAdminWorkspacePageHeader'
 import { CreateSubscriptionWizard } from '../components/quotaNotifications/CreateSubscriptionWizard'
+import { NotificationInboxDetailsPage } from '../components/quotaNotifications/NotificationInboxDetailsPage'
 import { NotificationSubscriptionDetailsPage } from '../components/quotaNotifications/NotificationSubscriptionDetailsPage'
 import { NotificationSubscriptionsHub } from '../components/quotaNotifications/NotificationSubscriptionsHub'
+import { NotificationsInboxHub } from '../components/quotaNotifications/NotificationsInboxHub'
 import { PlatformAnnouncementsHub } from '../components/quotaNotifications/PlatformAnnouncementsHub'
+import type { DemoNotification } from '../quotaNotifications/demoData'
+import { listInboxNotifications } from '../quotaNotifications/notificationsInbox'
 import {
   unsubscribe,
   type NotificationSubscription,
@@ -33,13 +39,26 @@ import {
   type PlatformAnnouncement,
   type PlatformAnnouncementSeverity,
 } from '../quotaNotifications/platformAnnouncements'
+import {
+  getWorkspaceNotificationParam,
+  syncWorkspaceNotificationParam,
+} from '../shared/workspaceNavUrl'
 
 const DEFAULT_EMAIL = 'ops@cloud-provider.example'
+const PERSONA = 'provider-admin' as const
 
-type NotificationsTabId = 'rules' | 'broadcasts'
+type NotificationsTabId = 'alerts' | 'rules' | 'broadcasts'
 
-export function ProviderAdminNotificationsPage() {
-  const [activeTab, setActiveTab] = useState<NotificationsTabId>('rules')
+type ProviderAdminNotificationsPageProps = {
+  onNavigateRelated?: (navTarget: string) => void
+}
+
+export function ProviderAdminNotificationsPage({
+  onNavigateRelated,
+}: ProviderAdminNotificationsPageProps) {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const notificationParam = getWorkspaceNotificationParam(searchParams)
+  const [activeTab, setActiveTab] = useState<NotificationsTabId>('alerts')
   const [announcements, setAnnouncements] = useState<PlatformAnnouncement[]>(() =>
     listPlatformAnnouncements(),
   )
@@ -53,20 +72,40 @@ export function ProviderAdminNotificationsPage() {
   const [broadcastSeverity, setBroadcastSeverity] =
     useState<PlatformAnnouncementSeverity>('warning')
   const [broadcastStatus, setBroadcastStatus] = useState<string | null>(null)
+  const [readIds, setReadIds] = useState<ReadonlySet<string>>(() => new Set())
+  const [dismissedIds, setDismissedIds] = useState<ReadonlySet<string>>(() => new Set())
+  const [announcementTick, setAnnouncementTick] = useState(0)
 
   useEffect(() => {
-    const refresh = () => setAnnouncements(listPlatformAnnouncements())
+    const refresh = () => setAnnouncementTick((tick) => tick + 1)
     window.addEventListener('osac-announcements-changed', refresh)
     return () => window.removeEventListener('osac-announcements-changed', refresh)
   }, [])
 
-  const openBroadcast = () => {
-    setBroadcastTitle('')
-    setBroadcastBody('')
-    setBroadcastSeverity('warning')
-    setBroadcastStatus(null)
-    setIsBroadcastOpen(true)
-  }
+  useEffect(() => {
+    if (notificationParam) {
+      setActiveTab('alerts')
+      setReadIds((current) => new Set([...current, notificationParam]))
+    }
+  }, [notificationParam])
+
+  const inboxItems = useMemo(() => {
+    void announcementTick
+    return listInboxNotifications(PERSONA)
+      .filter((item) => !dismissedIds.has(item.id))
+      .map((item) => (readIds.has(item.id) ? { ...item, unread: false } : item))
+  }, [announcementTick, dismissedIds, readIds])
+
+  const unreadCount = inboxItems.filter((item) => item.unread).length
+  const selectedInbox: DemoNotification | null = notificationParam
+    ? (inboxItems.find((item) => item.id === notificationParam) ?? null)
+    : null
+
+  useEffect(() => {
+    if (notificationParam && !selectedInbox) {
+      syncWorkspaceNotificationParam(setSearchParams, null)
+    }
+  }, [notificationParam, selectedInbox, setSearchParams])
 
   const openCreate = () => {
     setSelected(null)
@@ -81,14 +120,55 @@ export function ProviderAdminNotificationsPage() {
     setStartInEditMode(Boolean(options?.edit))
   }
 
+  const openBroadcast = () => {
+    setBroadcastTitle('')
+    setBroadcastBody('')
+    setBroadcastSeverity('warning')
+    setBroadcastStatus(null)
+    setIsBroadcastOpen(true)
+  }
+
+  const openInboxDetails = (notification: DemoNotification) => {
+    setReadIds((current) => new Set([...current, notification.id]))
+    syncWorkspaceNotificationParam(setSearchParams, notification.id)
+    setActiveTab('alerts')
+  }
+
+  const closeInboxDetails = () => {
+    syncWorkspaceNotificationParam(setSearchParams, null)
+  }
+
+  const markInboxRead = (notificationId: string) => {
+    setReadIds((current) => new Set([...current, notificationId]))
+  }
+
+  const markInboxUnread = (notificationId: string) => {
+    setReadIds((current) => {
+      const next = new Set(current)
+      next.delete(notificationId)
+      return next
+    })
+  }
+
+  const dismissInbox = (notificationId: string) => {
+    setDismissedIds((current) => new Set([...current, notificationId]))
+    if (notificationParam === notificationId) {
+      syncWorkspaceNotificationParam(setSearchParams, null)
+    }
+  }
+
+  const markAllInboxRead = () => {
+    setReadIds((current) => new Set([...current, ...inboxItems.map((item) => item.id)]))
+  }
+
   const handleBroadcast = () => {
     if (!broadcastTitle.trim() || !broadcastBody.trim()) {
       setBroadcastStatus('Title and message are required.')
       return
     }
     createPlatformAnnouncement({
-      title: broadcastTitle,
-      body: broadcastBody,
+      title: broadcastTitle.trim(),
+      body: broadcastBody.trim(),
       severity: broadcastSeverity,
     })
     setAnnouncements(listPlatformAnnouncements())
@@ -148,31 +228,54 @@ export function ProviderAdminNotificationsPage() {
     )
   }
 
+  if (selectedInbox) {
+    return (
+      <div className="provider-admin-workspace-page provider-admin-notifications tenant-admin-notifications">
+        <NotificationInboxDetailsPage
+          notification={selectedInbox}
+          onBack={closeInboxDetails}
+          onMarkAsRead={() => markInboxRead(selectedInbox.id)}
+          onMarkAsUnread={() => markInboxUnread(selectedInbox.id)}
+          onDismiss={() => dismissInbox(selectedInbox.id)}
+          onOpenRelated={
+            onNavigateRelated
+              ? () => {
+                  closeInboxDetails()
+                  onNavigateRelated(selectedInbox.navTarget)
+                }
+              : undefined
+          }
+        />
+      </div>
+    )
+  }
+
+  const headerAction =
+    activeTab === 'rules' ? (
+      <Button
+        variant="primary"
+        icon={<PlusIcon aria-hidden />}
+        className="provider-admin-workspace-page__action"
+        onClick={openCreate}
+      >
+        Create notification rule
+      </Button>
+    ) : activeTab === 'broadcasts' ? (
+      <Button
+        variant="primary"
+        className="provider-admin-workspace-page__action"
+        onClick={openBroadcast}
+      >
+        Send broadcast
+      </Button>
+    ) : undefined
+
   return (
     <div className="provider-admin-workspace-page provider-admin-notifications tenant-admin-notifications">
       <ProviderAdminWorkspacePageHeader
         title="Notifications"
-        lede="Automate alerts for platform events, or send one-time broadcasts for maintenance."
-        action={
-          activeTab === 'rules' ? (
-            <Button
-              variant="primary"
-              icon={<PlusIcon aria-hidden />}
-              className="provider-admin-workspace-page__action"
-              onClick={openCreate}
-            >
-              Create notification rule
-            </Button>
-          ) : (
-            <Button
-              variant="primary"
-              className="provider-admin-workspace-page__action"
-              onClick={openBroadcast}
-            >
-              Send broadcast
-            </Button>
-          )
-        }
+        lede="Review in-console alerts, automate rules for platform events, or send one-time broadcasts."
+        action={headerAction}
       />
 
       <Tabs
@@ -181,9 +284,34 @@ export function ProviderAdminNotificationsPage() {
         aria-label="Notifications"
         className="provider-admin-notifications__tabs"
       >
+        <Tab
+          eventKey="alerts"
+          title={
+            <TabTitleText>
+              Alerts
+              {unreadCount > 0 ? (
+                <Badge isRead className="provider-admin-quotas__tab-count">
+                  {unreadCount}
+                </Badge>
+              ) : null}
+            </TabTitleText>
+          }
+        />
         <Tab eventKey="rules" title={<TabTitleText>Rules</TabTitleText>} />
         <Tab eventKey="broadcasts" title={<TabTitleText>Broadcasts</TabTitleText>} />
       </Tabs>
+
+      {activeTab === 'alerts' ? (
+        <div className="provider-admin-notifications__tab-panel">
+          <NotificationsInboxHub
+            items={inboxItems}
+            onOpenDetails={openInboxDetails}
+            onMarkAsRead={markInboxRead}
+            onMarkAllAsRead={markAllInboxRead}
+            onDismiss={dismissInbox}
+          />
+        </div>
+      ) : null}
 
       {activeTab === 'rules' ? (
         <div className="provider-admin-notifications__tab-panel">
@@ -193,7 +321,9 @@ export function ProviderAdminNotificationsPage() {
             refreshKey={refreshKey}
           />
         </div>
-      ) : (
+      ) : null}
+
+      {activeTab === 'broadcasts' ? (
         <div className="provider-admin-notifications__tab-panel">
           <PlatformAnnouncementsHub
             announcements={announcements}
@@ -201,7 +331,7 @@ export function ProviderAdminNotificationsPage() {
             onDeleted={() => setAnnouncements(listPlatformAnnouncements())}
           />
         </div>
-      )}
+      ) : null}
 
       <Modal
         variant={ModalVariant.small}
