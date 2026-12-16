@@ -3880,11 +3880,12 @@ a.provider-admin-network-inventory__related-link:hover {
 .provider-admin-catalog-item-details {
   display: flex;
   flex-direction: column;
-  gap: var(--pf-t--global--spacer--md);
+  gap: 0;
 }
 
 .provider-admin-catalog-item-details__header {
   margin-block-start: var(--pf-t--global--spacer--sm);
+  padding-block-end: var(--pf-t--global--spacer--sm);
 }
 
 .provider-admin-catalog-item-details__title-row {
@@ -3937,8 +3938,9 @@ a.provider-admin-network-inventory__related-link:hover {
 .provider-admin-catalog-item-details__body {
   display: flex;
   flex-direction: column;
-  gap: var(--pf-t--global--spacer--lg);
-  margin-block-start: var(--pf-t--global--spacer--sm);
+  gap: var(--pf-t--global--spacer--sm);
+  margin-block-start: 0;
+  padding-block-start: var(--pf-t--global--spacer--sm);
 }
 
 .provider-admin-catalog-item-details__details-band {
@@ -3951,7 +3953,7 @@ a.provider-admin-network-inventory__related-link:hover {
   display: grid;
   grid-template-columns: 1fr;
   column-gap: var(--pf-t--global--spacer--2xl);
-  row-gap: var(--pf-t--global--spacer--lg);
+  row-gap: var(--pf-t--global--spacer--md);
   align-items: start;
 }
 
@@ -3968,7 +3970,7 @@ a.provider-admin-network-inventory__related-link:hover {
 .provider-admin-catalog-item-details__column {
   display: flex;
   flex-direction: column;
-  gap: var(--pf-t--global--spacer--lg);
+  gap: var(--pf-t--global--spacer--md);
   min-width: 0;
 }
 
