@@ -938,24 +938,6 @@
   color: var(--pf-t--global--text--color--subtle);
 }
 
-.notification-subscription-wizard__recent-destinations {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pf-t--global--spacer--xs);
-  margin-block-start: var(--pf-t--global--spacer--sm);
-}
-
-.notification-subscription-wizard__recent-lede {
-  margin: 0;
-  color: var(--pf-t--global--text--color--subtle);
-}
-
-.notification-subscription-wizard__recent-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--pf-t--global--spacer--sm);
-}
-
 .provider-admin-notifications__broadcast-form {
   display: flex;
   flex-direction: column;
@@ -1195,12 +1177,6 @@
 
 .notification-subscription-wizard__test .pf-v6-c-helper-text__item-text {
   font-weight: var(--pf-t--global--font--weight--body--default);
-}
-
-.notification-subscription-wizard__payload {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pf-t--global--spacer--sm);
 }
 
 .tenant-user-launch-wizard__notify-opt-in {

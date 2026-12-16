@@ -615,32 +615,6 @@ export function scopeLabel(scope: SubscriptionScope, projectNames?: string[]): s
   }
 }
 
-/** Sample payload shown read-only in webhook/Slack setup (templates out of scope). */
-export function sampleWebhookPayload(event: EventTriggerId = 'vm.provisioned'): string {
-  return JSON.stringify(
-    {
-      type: event,
-      resource: {
-        kind: event.startsWith('cluster') || event.startsWith('capacity')
-          ? 'cluster'
-          : event.startsWith('quota') || event.startsWith('tenant')
-            ? 'quota'
-            : 'virtual-machine',
-        name: 'payments-api-01',
-        namespace: 'payments',
-      },
-      tenant: 'northsummit',
-      occurredAt: '2026-12-01T17:00:00Z',
-      status:
-        event.endsWith('failed') || event.includes('exceeded') || event.includes('warning')
-          ? 'Failed'
-          : 'Succeeded',
-    },
-    null,
-    2,
-  )
-}
-
 export function sendTestNotification(input: {
   channel: NotificationChannel
   target: string

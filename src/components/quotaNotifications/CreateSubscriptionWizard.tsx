@@ -2,8 +2,6 @@ import { useMemo, useState, type ReactNode } from 'react'
 import {
   Alert,
   Button,
-  CodeBlock,
-  CodeBlockCode,
   Content,
   DescriptionList,
   DescriptionListDescription,
@@ -40,8 +38,6 @@ import {
   eventTopicGroupsFor,
   groupSelectedEvents,
   listNotificationProjectOptions,
-  listSubscriptions,
-  sampleWebhookPayload,
   scopeLabel,
   sendTestNotification,
   subscriptionScopeChoicesFor,
@@ -191,26 +187,6 @@ function createDefaults(owner: SubscriptionOwner, defaultEmail: string) {
   }
 }
 
-function recentDestinationsFor(owner: SubscriptionOwner, channel: NotificationChannel): string[] {
-  const seen = new Set<string>()
-  const destinations: string[] = []
-  for (const subscription of listSubscriptions(owner)) {
-    if (subscription.channel !== channel) {
-      continue
-    }
-    const value = subscription.target.trim()
-    if (!value || seen.has(value)) {
-      continue
-    }
-    seen.add(value)
-    destinations.push(value)
-    if (destinations.length >= 3) {
-      break
-    }
-  }
-  return destinations
-}
-
 function SelectableChoiceCard({
   titleId,
   title,
@@ -289,10 +265,6 @@ export function CreateSubscriptionWizard({
   const [scope, setScope] = useState<SubscriptionScope>(initial?.scope ?? defaults.scope)
   const [projectNames, setProjectNames] = useState<string[]>(
     initial?.projectNames ?? defaults.projectNames,
-  )
-  const recentDestinations = useMemo(
-    () => recentDestinationsFor(owner, channel).filter((value) => value !== target.trim()),
-    [owner, channel, target],
   )
   const [isProjectSelectOpen, setIsProjectSelectOpen] = useState(false)
   const [testMessage, setTestMessage] = useState<string | null>(null)
@@ -425,34 +397,6 @@ export function CreateSubscriptionWizard({
                 setTestMessage(null)
               }}
             />
-            <HelperText>
-              <HelperTextItem>
-                Destination is configured per rule for v1. Reusable named channels are planned for a
-                later release.
-              </HelperTextItem>
-            </HelperText>
-            {recentDestinations.length > 0 ? (
-              <div className="notification-subscription-wizard__recent-destinations">
-                <Content component="p" className="notification-subscription-wizard__recent-lede">
-                  Recent destinations
-                </Content>
-                <div className="notification-subscription-wizard__recent-list">
-                  {recentDestinations.map((destination) => (
-                    <Button
-                      key={destination}
-                      variant="link"
-                      isInline
-                      onClick={() => {
-                        setTarget(destination)
-                        setTestMessage(null)
-                      }}
-                    >
-                      {destination}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            ) : null}
           </FormGroup>
           {channel !== 'email' ? (
             <FormGroup label="Optional secret / auth header" fieldId="sub-secret">
@@ -479,19 +423,6 @@ export function CreateSubscriptionWizard({
               </HelperText>
             ) : null}
           </div>
-          {channel !== 'email' ? (
-            <div className="notification-subscription-wizard__payload">
-              <Title headingLevel="h3" size="md">
-                Sample JSON payload
-              </Title>
-              <Content component="p">
-                Message templates are not customizable. Your endpoint must accept this schema.
-              </Content>
-              <CodeBlock>
-                <CodeBlockCode>{sampleWebhookPayload()}</CodeBlockCode>
-              </CodeBlock>
-            </div>
-          ) : null}
         </Form>
       )
     }
