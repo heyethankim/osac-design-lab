@@ -9,6 +9,12 @@ export const WORKSPACE_INSTANCE_PARAM = 'instance'
 /** Query key for an open notification alert detail (`Notifications → Alerts`). */
 export const WORKSPACE_NOTIFICATION_PARAM = 'notification'
 
+/** Query key for Notifications tab deep-link (`alerts` | `rules` | `broadcasts`). */
+export const WORKSPACE_NOTIFICATIONS_TAB_PARAM = 'notificationsTab'
+
+/** Tab value: Rules (`Notifications → Rules`). */
+export const WORKSPACE_NOTIFICATIONS_TAB_RULES = 'rules'
+
 /** Query key for Quotas deep-link focus (e.g. platform GPU capacity from an alert). */
 export const WORKSPACE_QUOTA_FOCUS_PARAM = 'quotaFocus'
 
@@ -92,6 +98,8 @@ export type WorkspaceQuotaFocus = typeof WORKSPACE_QUOTA_FOCUS_PLATFORM_GPU
 
 export type WorkspaceCatalogFocus = typeof WORKSPACE_CATALOG_FOCUS_PUBLISH_BLOCKED
 
+export type WorkspaceNotificationsTab = typeof WORKSPACE_NOTIFICATIONS_TAB_RULES
+
 export type SyncWorkspaceNavOptions = NavigateOptions & {
   /**
    * Left-nav landing navigation: always clear `?item=` so re-selecting Catalog
@@ -100,6 +108,8 @@ export type SyncWorkspaceNavOptions = NavigateOptions & {
   showLanding?: boolean
   /** Open a notification inbox detail, or `null` to clear `?notification=`. */
   notificationId?: string | null
+  /** Open Notifications on a specific tab, or `null` to clear `?notificationsTab=`. */
+  notificationsTab?: WorkspaceNotificationsTab | null
   /** Open Quotas with a focus context, or `null` to clear `?quotaFocus=`. */
   quotaFocus?: WorkspaceQuotaFocus | null
   /** Open Catalog with a focus context, or `null` to clear `?catalogFocus=`. */
@@ -132,6 +142,16 @@ export function getWorkspaceInstanceParam(searchParams: URLSearchParams): string
 export function getWorkspaceNotificationParam(searchParams: URLSearchParams): string | null {
   const value = searchParams.get(WORKSPACE_NOTIFICATION_PARAM)?.trim()
   return value || null
+}
+
+export function getWorkspaceNotificationsTabParam(
+  searchParams: URLSearchParams,
+): WorkspaceNotificationsTab | null {
+  const value = searchParams.get(WORKSPACE_NOTIFICATIONS_TAB_PARAM)?.trim()
+  if (value === WORKSPACE_NOTIFICATIONS_TAB_RULES) {
+    return value
+  }
+  return null
 }
 
 export function getWorkspaceQuotaFocusParam(
@@ -246,6 +266,35 @@ export function syncWorkspaceNotificationParam(
 
     const next = new URLSearchParams(current)
     next.set(WORKSPACE_NOTIFICATION_PARAM, notificationId)
+    next.delete(WORKSPACE_NOTIFICATIONS_TAB_PARAM)
+    return next
+  }, options)
+}
+
+/** Open Notifications on a tab via `?notificationsTab=`, or clear the param. */
+export function syncWorkspaceNotificationsTabParam(
+  setSearchParams: SetURLSearchParams,
+  tab: WorkspaceNotificationsTab | null,
+  options?: NavigateOptions,
+): void {
+  setSearchParams((current) => {
+    const currentTab = current.get(WORKSPACE_NOTIFICATIONS_TAB_PARAM)
+    if (!tab) {
+      if (!currentTab) {
+        return current
+      }
+      const next = new URLSearchParams(current)
+      next.delete(WORKSPACE_NOTIFICATIONS_TAB_PARAM)
+      return next
+    }
+
+    if (currentTab === tab) {
+      return current
+    }
+
+    const next = new URLSearchParams(current)
+    next.set(WORKSPACE_NOTIFICATIONS_TAB_PARAM, tab)
+    next.delete(WORKSPACE_NOTIFICATION_PARAM)
     return next
   }, options)
 }
@@ -434,11 +483,13 @@ export function syncWorkspaceNavParam(
 ): void {
   const showLanding = options?.showLanding === true
   const notificationId = options?.notificationId
+  const notificationsTab = options?.notificationsTab
   const quotaFocus = options?.quotaFocus
   const catalogFocus = options?.catalogFocus
   const {
     showLanding: _showLanding,
     notificationId: _notificationId,
+    notificationsTab: _notificationsTab,
     quotaFocus: _quotaFocus,
     catalogFocus: _catalogFocus,
     ...navigateOptions
@@ -450,6 +501,7 @@ export function syncWorkspaceNavParam(
     const hasInstance = current.has(WORKSPACE_INSTANCE_PARAM)
     const hasTenant = current.has(WORKSPACE_ORGANIZATION_PARAM)
     const currentNotification = current.get(WORKSPACE_NOTIFICATION_PARAM)
+    const currentNotificationsTab = current.get(WORKSPACE_NOTIFICATIONS_TAB_PARAM)
     const currentQuotaFocus = current.get(WORKSPACE_QUOTA_FOCUS_PARAM)
     const currentCatalogFocus = current.get(WORKSPACE_CATALOG_FOCUS_PARAM)
     const action = getWorkspaceActionParam(current)
@@ -466,6 +518,17 @@ export function syncWorkspaceNavParam(
     const shouldClearNotification =
       !shouldSetNotification &&
       (showLanding || !isNotificationsWorkspaceNav(navId) || notificationId === null)
+    const shouldSetNotificationsTab =
+      typeof notificationsTab === 'string' &&
+      notificationsTab.length > 0 &&
+      isNotificationsWorkspaceNav(navId) &&
+      !shouldSetNotification
+    const shouldClearNotificationsTab =
+      !shouldSetNotificationsTab &&
+      (showLanding ||
+        !isNotificationsWorkspaceNav(navId) ||
+        notificationsTab === null ||
+        shouldSetNotification)
     const shouldSetQuotaFocus =
       typeof quotaFocus === 'string' && quotaFocus.length > 0 && isQuotasWorkspaceNav(navId)
     const shouldClearQuotaFocus =
@@ -480,6 +543,9 @@ export function syncWorkspaceNavParam(
     const notificationNeedsUpdate = shouldSetNotification
       ? currentNotification !== notificationId
       : shouldClearNotification && Boolean(currentNotification)
+    const notificationsTabNeedsUpdate = shouldSetNotificationsTab
+      ? currentNotificationsTab !== notificationsTab
+      : shouldClearNotificationsTab && Boolean(currentNotificationsTab)
     const quotaFocusNeedsUpdate = shouldSetQuotaFocus
       ? currentQuotaFocus !== quotaFocus
       : shouldClearQuotaFocus && Boolean(currentQuotaFocus)
@@ -494,6 +560,7 @@ export function syncWorkspaceNavParam(
       !(shouldClearTenant && hasTenant) &&
       !(shouldClearAction && hasAction) &&
       !notificationNeedsUpdate &&
+      !notificationsTabNeedsUpdate &&
       !quotaFocusNeedsUpdate &&
       !catalogFocusNeedsUpdate
     ) {
@@ -518,6 +585,11 @@ export function syncWorkspaceNavParam(
       next.set(WORKSPACE_NOTIFICATION_PARAM, notificationId)
     } else if (shouldClearNotification) {
       next.delete(WORKSPACE_NOTIFICATION_PARAM)
+    }
+    if (shouldSetNotificationsTab) {
+      next.set(WORKSPACE_NOTIFICATIONS_TAB_PARAM, notificationsTab)
+    } else if (shouldClearNotificationsTab) {
+      next.delete(WORKSPACE_NOTIFICATIONS_TAB_PARAM)
     }
     if (shouldSetQuotaFocus) {
       next.set(WORKSPACE_QUOTA_FOCUS_PARAM, quotaFocus)

@@ -17,7 +17,9 @@ import {
 import type { TenantProject } from '../../tenantAdmin/projects'
 import {
   getWorkspaceNotificationParam,
+  getWorkspaceNotificationsTabParam,
   syncWorkspaceNotificationParam,
+  syncWorkspaceNotificationsTabParam,
 } from '../../shared/workspaceNavUrl'
 
 const DEFAULT_EMAIL = 'team@northsummitbank.com'
@@ -38,7 +40,10 @@ export function TenantAdminNotificationsPage({
 }: TenantAdminNotificationsPageProps) {
   const [searchParams, setSearchParams] = useSearchParams()
   const notificationParam = getWorkspaceNotificationParam(searchParams)
-  const [activeTab, setActiveTab] = useState<NotificationsTabId>('alerts')
+  const notificationsTabParam = getWorkspaceNotificationsTabParam(searchParams)
+  const [activeTab, setActiveTab] = useState<NotificationsTabId>(() =>
+    notificationsTabParam === 'rules' ? 'rules' : 'alerts',
+  )
   const [isWizardOpen, setIsWizardOpen] = useState(false)
   const [selected, setSelected] = useState<NotificationSubscription | null>(null)
   const [startInEditMode, setStartInEditMode] = useState(false)
@@ -59,8 +64,12 @@ export function TenantAdminNotificationsPage({
     if (notificationParam) {
       setActiveTab('alerts')
       markRead(notificationParam)
+      return
     }
-  }, [notificationParam, markRead])
+    if (notificationsTabParam === 'rules') {
+      setActiveTab('rules')
+    }
+  }, [notificationParam, notificationsTabParam, markRead])
 
   const unreadCount = inboxItems.filter((item) => item.unread).length
   const selectedInbox: DemoNotification | null = notificationParam
@@ -212,7 +221,14 @@ export function TenantAdminNotificationsPage({
 
       <Tabs
         activeKey={activeTab}
-        onSelect={(_event, eventKey) => setActiveTab(String(eventKey) as NotificationsTabId)}
+        onSelect={(_event, eventKey) => {
+          const nextTab = String(eventKey) as NotificationsTabId
+          setActiveTab(nextTab)
+          syncWorkspaceNotificationsTabParam(
+            setSearchParams,
+            nextTab === 'rules' ? 'rules' : null,
+          )
+        }}
         aria-label="Notifications"
         className="provider-admin-notifications__tabs"
       >

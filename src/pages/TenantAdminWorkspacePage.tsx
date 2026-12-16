@@ -326,7 +326,10 @@ export function TenantAdminWorkspacePage() {
     setProjectScopeId(tenant, scopeId)
   }
 
-  const handleNavChange = (navId: string, options?: { notificationId?: string }) => {
+  const handleNavChange = (
+    navId: string,
+    options?: { notificationId?: string; notificationsTab?: 'rules' | null },
+  ) => {
     const nextNavId =
       normalizeTenantAdminNavParam(navId) ??
       (isTenantAdminNavId(navId) ? navId : null)
@@ -339,6 +342,7 @@ export function TenantAdminWorkspacePage() {
     syncWorkspaceNavParam(setSearchParams, nextNavId, {
       showLanding: true,
       notificationId: options?.notificationId,
+      notificationsTab: options?.notificationsTab,
     })
     if (isServicesNavId(nextNavId)) {
       const topic = searchParams.get('topic')?.trim()

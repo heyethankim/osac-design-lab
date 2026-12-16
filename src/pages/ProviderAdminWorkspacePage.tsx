@@ -260,6 +260,7 @@ export function ProviderAdminWorkspacePage() {
     navId: ProviderAdminNavId,
     options?: {
       notificationId?: string
+      notificationsTab?: 'rules' | null
       quotaFocus?: 'platform-gpu' | null
       catalogFocus?: 'publish-blocked' | null
     },
@@ -271,6 +272,7 @@ export function ProviderAdminWorkspacePage() {
     syncWorkspaceNavParam(setSearchParams, resolvedNavId, {
       showLanding: true,
       notificationId: options?.notificationId,
+      notificationsTab: options?.notificationsTab,
       quotaFocus: options?.quotaFocus,
       catalogFocus: options?.catalogFocus,
     })
@@ -280,6 +282,7 @@ export function ProviderAdminWorkspacePage() {
     navId: ProviderAdminNavId,
     options?: {
       notificationId?: string
+      notificationsTab?: 'rules' | null
       quotaFocus?: 'platform-gpu' | null
       catalogFocus?: 'publish-blocked' | null
     },

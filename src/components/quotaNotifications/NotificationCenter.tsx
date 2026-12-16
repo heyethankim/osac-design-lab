@@ -37,6 +37,8 @@ import { usePersonaInbox } from './usePersonaInbox'
 export type NotificationNavigateOptions = {
   /** Open Notifications → Alerts detail for this id. */
   notificationId?: string
+  /** Open Notifications on a specific tab (e.g. Rules). */
+  notificationsTab?: 'rules' | null
   /** Open Quotas with a focus context (e.g. platform GPU capacity). */
   quotaFocus?: 'platform-gpu' | null
   /** Open Catalog with a focus context (e.g. publish-blocked related checks). */
@@ -320,7 +322,9 @@ export function NotificationCenter({
                       isInline
                       onClick={() => {
                         handleOpenChange(false)
-                        onNavigate(notificationsNavForPersona(persona))
+                        onNavigate(notificationsNavForPersona(persona), {
+                          notificationsTab: 'rules',
+                        })
                       }}
                     >
                       Manage notification rules

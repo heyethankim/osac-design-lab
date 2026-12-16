@@ -41,7 +41,9 @@ import {
 } from '../quotaNotifications/platformAnnouncements'
 import {
   getWorkspaceNotificationParam,
+  getWorkspaceNotificationsTabParam,
   syncWorkspaceNotificationParam,
+  syncWorkspaceNotificationsTabParam,
 } from '../shared/workspaceNavUrl'
 
 const DEFAULT_EMAIL = 'ops@cloud-provider.example'
@@ -64,7 +66,10 @@ export function ProviderAdminNotificationsPage({
 }: ProviderAdminNotificationsPageProps) {
   const [searchParams, setSearchParams] = useSearchParams()
   const notificationParam = getWorkspaceNotificationParam(searchParams)
-  const [activeTab, setActiveTab] = useState<NotificationsTabId>('alerts')
+  const notificationsTabParam = getWorkspaceNotificationsTabParam(searchParams)
+  const [activeTab, setActiveTab] = useState<NotificationsTabId>(() =>
+    notificationsTabParam === 'rules' ? 'rules' : 'alerts',
+  )
   const [announcements, setAnnouncements] = useState<PlatformAnnouncement[]>(() =>
     listPlatformAnnouncements(),
   )
@@ -94,8 +99,12 @@ export function ProviderAdminNotificationsPage({
     if (notificationParam) {
       setActiveTab('alerts')
       markRead(notificationParam)
+      return
     }
-  }, [notificationParam, markRead])
+    if (notificationsTabParam === 'rules') {
+      setActiveTab('rules')
+    }
+  }, [notificationParam, notificationsTabParam, markRead])
 
   const unreadCount = inboxItems.filter((item) => item.unread).length
   const selectedInbox: DemoNotification | null = notificationParam
@@ -277,7 +286,14 @@ export function ProviderAdminNotificationsPage({
 
       <Tabs
         activeKey={activeTab}
-        onSelect={(_event, eventKey) => setActiveTab(String(eventKey) as NotificationsTabId)}
+        onSelect={(_event, eventKey) => {
+          const nextTab = String(eventKey) as NotificationsTabId
+          setActiveTab(nextTab)
+          syncWorkspaceNotificationsTabParam(
+            setSearchParams,
+            nextTab === 'rules' ? 'rules' : null,
+          )
+        }}
         aria-label="Notifications"
         className="provider-admin-notifications__tabs"
       >
