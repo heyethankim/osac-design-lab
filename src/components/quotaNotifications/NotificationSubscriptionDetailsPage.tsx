@@ -256,7 +256,7 @@ export function NotificationSubscriptionDetailsPage({
           {isEditing ? (
             <Form className="notification-subscription-details__form">
               <FormGroup label="Status" fieldId="notification-detail-enabled">
-                <Tooltip content="Controls whether this rule evaluates incoming events and sends alerts.">
+                <Tooltip content="When inactive, this rule stops Email, Slack, and Webhook delivery. Console Alerts still appear for matching events.">
                   <Switch
                     id="notification-detail-enabled"
                     label={subscription.enabled ? 'Active' : 'Inactive'}
@@ -399,7 +399,7 @@ export function NotificationSubscriptionDetailsPage({
               <DescriptionListGroup>
                 <DescriptionListTerm>Status</DescriptionListTerm>
                 <DescriptionListDescription>
-                  <Tooltip content="Controls whether this rule evaluates incoming events and sends alerts.">
+                  <Tooltip content="When inactive, this rule stops Email, Slack, and Webhook delivery. Console Alerts still appear for matching events.">
                     <Switch
                       id={`notification-detail-status-${subscription.id}`}
                       label={subscription.enabled ? 'Active' : 'Inactive'}

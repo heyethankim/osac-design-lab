@@ -93,5 +93,8 @@ describe('notification subscriptions (prototype)', () => {
       expect.objectContaining({ id: slack.id }),
     ])
     expect(filterSubscriptions(all, 'ops@', 'all', 'all')).toHaveLength(1)
+    expect(filterSubscriptions(all, '', 'all', 'all', 'vm.failed')).toEqual([
+      expect.objectContaining({ id: slack.id }),
+    ])
   })
 })

@@ -365,6 +365,12 @@ export function CreateSubscriptionWizard({
             />
           </FormGroup>
           <FormGroup label="Channel" fieldId="sub-channel">
+            <HelperText className="notification-subscription-wizard__channel-helper">
+              <HelperTextItem>
+                Rules route matching events to Email, Slack, or Webhook. They do not control Console
+                Alerts — those still appear for relevant events.
+              </HelperTextItem>
+            </HelperText>
             <div
               className="provider-setup-template__cluster-version-mode-options create-vm-catalog-wizard__scope-options create-vm-catalog-wizard__option-grid--3"
               role="radiogroup"

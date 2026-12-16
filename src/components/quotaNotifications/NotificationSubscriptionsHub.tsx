@@ -42,10 +42,12 @@ import {
   channelLabel,
   filterSubscriptions,
   listSubscriptions,
+  notificationEventFilterOptions,
   scopeLabel,
   unsubscribe,
   updateSubscription,
   type NotificationChannelFilter,
+  type NotificationEventFilter,
   type NotificationStatusFilter,
   type NotificationSubscription,
   type SubscriptionOwner,
@@ -75,7 +77,7 @@ function eventCountLabel(count: number): string {
 }
 
 const RULE_STATUS_TOOLTIP =
-  'Controls whether this rule evaluates incoming events and sends alerts.'
+  'When inactive, this rule stops Email, Slack, and Webhook delivery. Console Alerts still appear for matching events.'
 
 function RuleStatusSwitch({
   id,
@@ -108,8 +110,10 @@ export function NotificationSubscriptionsHub({
   const [subscriptions, setSubscriptions] = useState(() => listSubscriptions(owner))
   const [searchValue, setSearchValue] = useState('')
   const [selectedChannel, setSelectedChannel] = useState<NotificationChannelFilter>('all')
+  const [selectedEvent, setSelectedEvent] = useState<NotificationEventFilter>('all')
   const [selectedStatus, setSelectedStatus] = useState<NotificationStatusFilter>('all')
   const [viewMode, setViewMode] = useState<ViewMode>(() => getAdministrationViewMode())
+  const eventFilterOptions = useMemo(() => notificationEventFilterOptions(), [])
 
   useEffect(() => {
     setSubscriptions(listSubscriptions(owner))
@@ -128,18 +132,32 @@ export function NotificationSubscriptionsHub({
   }
 
   const filteredSubscriptions = useMemo(
-    () => filterSubscriptions(subscriptions, searchValue, selectedChannel, selectedStatus),
-    [subscriptions, searchValue, selectedChannel, selectedStatus],
+    () =>
+      filterSubscriptions(
+        subscriptions,
+        searchValue,
+        selectedChannel,
+        selectedStatus,
+        selectedEvent,
+      ),
+    [subscriptions, searchValue, selectedChannel, selectedStatus, selectedEvent],
   )
 
   const filterDescriptionParts = useMemo(
-    () => buildNotificationFilterParts(searchValue, selectedChannel, selectedStatus),
-    [searchValue, selectedChannel, selectedStatus],
+    () =>
+      buildNotificationFilterParts(
+        searchValue,
+        selectedChannel,
+        selectedStatus,
+        selectedEvent,
+      ),
+    [searchValue, selectedChannel, selectedStatus, selectedEvent],
   )
 
   const clearAllFilters = () => {
     setSearchValue('')
     setSelectedChannel('all')
+    setSelectedEvent('all')
     setSelectedStatus('all')
   }
 
@@ -204,6 +222,17 @@ export function NotificationSubscriptionsHub({
           </FormSelect>
           <FormSelect
             className="catalog-status-filter"
+            id="notifications-event-filter"
+            value={selectedEvent}
+            onChange={(_event, value) => setSelectedEvent(value as NotificationEventFilter)}
+            aria-label="Filter by event"
+          >
+            {eventFilterOptions.map((option) => (
+              <FormSelectOption key={option.value} value={option.value} label={option.label} />
+            ))}
+          </FormSelect>
+          <FormSelect
+            className="catalog-status-filter"
             id="notifications-status-filter"
             value={selectedStatus}
             onChange={(_event, value) => setSelectedStatus(value as NotificationStatusFilter)}
@@ -233,7 +262,7 @@ export function NotificationSubscriptionsHub({
       {filteredSubscriptions.length === 0 ? (
         <CatalogFilterEmptyState
           title="No notification rules match your filters"
-          description="Try a different channel, status, or search term."
+          description="Try a different channel, event, status, or search term."
           onClearFilters={clearAllFilters}
         />
       ) : viewMode === 'grid' ? (

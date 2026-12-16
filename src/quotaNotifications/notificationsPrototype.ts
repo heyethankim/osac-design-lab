@@ -501,6 +501,7 @@ export function channelLabel(channel: NotificationChannel): string {
 
 export type NotificationChannelFilter = 'all' | NotificationChannel
 export type NotificationStatusFilter = 'all' | 'active' | 'inactive'
+export type NotificationEventFilter = 'all' | EventTriggerId
 
 export function channelFilterLabel(channel: NotificationChannelFilter): string {
   return channel === 'all' ? 'All channels' : channelLabel(channel)
@@ -517,15 +518,45 @@ export function statusFilterLabel(status: NotificationStatusFilter): string {
   }
 }
 
+export function eventFilterLabel(event: NotificationEventFilter): string {
+  return event === 'all' ? 'All events' : EVENT_TRIGGER_LABELS[event]
+}
+
+/** Distinct event options for the Rules table filter (stable label order). */
+export function notificationEventFilterOptions(): Array<{
+  value: NotificationEventFilter
+  label: string
+}> {
+  const seen = new Set<EventTriggerId>()
+  const options: Array<{ value: NotificationEventFilter; label: string }> = [
+    { value: 'all', label: 'All events' },
+  ]
+  for (const group of [...EVENT_TOPIC_GROUPS, ...PLATFORM_EVENT_TOPIC_GROUPS]) {
+    for (const topic of group.topics) {
+      if (seen.has(topic.id)) {
+        continue
+      }
+      seen.add(topic.id)
+      options.push({ value: topic.id, label: topic.title })
+    }
+  }
+  return options
+}
+
 export function buildNotificationFilterParts(
   searchValue: string,
   selectedChannel: NotificationChannelFilter = 'all',
   selectedStatus: NotificationStatusFilter = 'all',
+  selectedEvent: NotificationEventFilter = 'all',
 ): string[] {
   const parts: string[] = []
 
   if (selectedChannel !== 'all') {
     parts.push(`channel: ${channelLabel(selectedChannel)}`)
+  }
+
+  if (selectedEvent !== 'all') {
+    parts.push(`event: ${eventFilterLabel(selectedEvent)}`)
   }
 
   if (selectedStatus !== 'all') {
@@ -544,11 +575,16 @@ export function filterSubscriptions(
   searchValue: string,
   selectedChannel: NotificationChannelFilter = 'all',
   selectedStatus: NotificationStatusFilter = 'all',
+  selectedEvent: NotificationEventFilter = 'all',
 ): NotificationSubscription[] {
   const query = searchValue.trim().toLowerCase()
 
   return subscriptions.filter((subscription) => {
     if (selectedChannel !== 'all' && subscription.channel !== selectedChannel) {
+      return false
+    }
+
+    if (selectedEvent !== 'all' && !subscription.events.includes(selectedEvent)) {
       return false
     }
 

@@ -20,13 +20,13 @@ import {
   NotificationDrawerListItem,
   NotificationDrawerListItemBody,
   NotificationDrawerListItemHeader,
-  Switch,
   Title,
 } from '@patternfly/react-core'
 import { EllipsisVIcon } from '@patternfly/react-icons/dist/esm/icons/ellipsis-v-icon'
 import {
   type DemoNotification,
   type NotificationPersona,
+  type NotificationSeverity,
 } from '../../quotaNotifications/demoData'
 import {
   notificationsNavForPersona,
@@ -52,6 +52,20 @@ type NotificationCenterProps = {
   onExpandedChange?: (isExpanded: boolean) => void
 }
 
+type DrawerSeverityGroup = {
+  id: 'critical' | 'warning' | 'info' | 'success'
+  title: string
+  severities: readonly NotificationSeverity[]
+}
+
+/** OCP-aligned drawer sections — grouped by severity only. */
+const DRAWER_SEVERITY_GROUPS: readonly DrawerSeverityGroup[] = [
+  { id: 'critical', title: 'Critical', severities: ['critical'] },
+  { id: 'warning', title: 'Warning', severities: ['warning'] },
+  { id: 'info', title: 'Info', severities: ['info'] },
+  { id: 'success', title: 'Success', severities: ['success'] },
+]
+
 function severityVariant(
   severity: DemoNotification['severity'],
 ): 'danger' | 'warning' | 'success' | 'custom' {
@@ -75,6 +89,13 @@ function measureMastheadBottom(): number {
   return Math.ceil(masthead.getBoundingClientRect().bottom)
 }
 
+function itemsForGroup(
+  items: DemoNotification[],
+  group: DrawerSeverityGroup,
+): DemoNotification[] {
+  return items.filter((item) => group.severities.includes(item.severity))
+}
+
 export function NotificationCenter({
   persona,
   onNavigate,
@@ -83,8 +104,11 @@ export function NotificationCenter({
   const [isOpen, setIsOpen] = useState(false)
   const [panelTop, setPanelTop] = useState(69)
   const [criticalExpanded, setCriticalExpanded] = useState(true)
-  const [otherExpanded, setOtherExpanded] = useState(true)
-  const [criticalOnly, setCriticalOnly] = useState(false)
+  const [warningExpanded, setWarningExpanded] = useState(true)
+  const [infoExpanded, setInfoExpanded] = useState(true)
+  const [successExpanded, setSuccessExpanded] = useState(true)
+  /** Progressive disclosure: Critical first; expand to reveal other severities. */
+  const [showOtherAlerts, setShowOtherAlerts] = useState(false)
   const [openKebabId, setOpenKebabId] = useState<string | null>(null)
   const [isHeaderKebabOpen, setIsHeaderKebabOpen] = useState(false)
   const { items, markRead, markAllRead, dismiss } = usePersonaInbox(persona)
@@ -92,29 +116,46 @@ export function NotificationCenter({
   useEffect(() => {
     setOpenKebabId(null)
     setIsHeaderKebabOpen(false)
+    setShowOtherAlerts(false)
   }, [persona])
 
-  const criticalItems = useMemo(
-    () => items.filter((item) => item.severity === 'critical' || item.attentionNeeded),
-    [items],
-  )
-  const otherItems = useMemo(
-    () => items.filter((item) => item.severity !== 'critical' && !item.attentionNeeded),
-    [items],
-  )
+  const groupedItems = useMemo(() => {
+    const map = {
+      critical: itemsForGroup(items, DRAWER_SEVERITY_GROUPS[0]),
+      warning: itemsForGroup(items, DRAWER_SEVERITY_GROUPS[1]),
+      info: itemsForGroup(items, DRAWER_SEVERITY_GROUPS[2]),
+      success: itemsForGroup(items, DRAWER_SEVERITY_GROUPS[3]),
+    }
+    return map
+  }, [items])
+
+  const otherAlertsCount =
+    groupedItems.warning.length + groupedItems.info.length + groupedItems.success.length
 
   const unreadCount = items.filter((item) => item.unread).length
+  const hasUnreadCritical = groupedItems.critical.some((item) => item.unread)
 
-  const badgeVariant =
-    criticalItems.some((item) => item.attentionNeeded || item.unread)
-      ? NotificationBadgeVariant.attention
-      : items.some((item) => item.unread)
-        ? NotificationBadgeVariant.unread
-        : NotificationBadgeVariant.read
+  const badgeVariant = hasUnreadCritical
+    ? NotificationBadgeVariant.attention
+    : unreadCount > 0
+      ? NotificationBadgeVariant.unread
+      : NotificationBadgeVariant.read
 
-  const badgeCount = items.filter(
-    (item) => item.unread || item.attentionNeeded || item.severity === 'critical',
-  ).length
+  const badgeCount = unreadCount
+
+  const groupExpanded = {
+    critical: criticalExpanded,
+    warning: warningExpanded,
+    info: infoExpanded,
+    success: successExpanded,
+  } as const
+
+  const setGroupExpanded = {
+    critical: setCriticalExpanded,
+    warning: setWarningExpanded,
+    info: setInfoExpanded,
+    success: setSuccessExpanded,
+  } as const
 
   useEffect(() => {
     if (!isOpen) {
@@ -265,6 +306,28 @@ export function NotificationCenter({
     </NotificationDrawerList>
   )
 
+  const renderSeverityGroup = (group: DrawerSeverityGroup) => {
+    const list = groupedItems[group.id]
+    if (list.length === 0) {
+      return null
+    }
+    const isExpanded = groupExpanded[group.id]
+    return (
+      <NotificationDrawerGroup
+        key={group.id}
+        className={`osac-notification-center__group osac-notification-center__group--${group.id}`}
+        title={group.title}
+        isExpanded={isExpanded}
+        count={list.length}
+        isRead={list.every((item) => !item.unread)}
+        onExpand={(_event, value) => setGroupExpanded[group.id](value)}
+        headingLevel="h2"
+      >
+        {renderList(list, !isExpanded)}
+      </NotificationDrawerGroup>
+    )
+  }
+
   const panel =
     isOpen && typeof document !== 'undefined'
       ? createPortal(
@@ -315,22 +378,6 @@ export function NotificationCenter({
                     </Dropdown>
                   ) : null}
                 </NotificationDrawerHeader>
-                {onNavigate && persona !== 'tenant-user' ? (
-                  <div className="osac-notification-center__subheader">
-                    <Button
-                      variant="link"
-                      isInline
-                      onClick={() => {
-                        handleOpenChange(false)
-                        onNavigate(notificationsNavForPersona(persona), {
-                          notificationsTab: 'rules',
-                        })
-                      }}
-                    >
-                      Manage notification rules
-                    </Button>
-                  </div>
-                ) : null}
                 <NotificationDrawerBody>
                   {items.length === 0 ? (
                     <EmptyState variant={EmptyStateVariant.full}>
@@ -340,70 +387,31 @@ export function NotificationCenter({
                       <EmptyStateBody>You are caught up.</EmptyStateBody>
                     </EmptyState>
                   ) : (
-                    <NotificationDrawerGroupList>
-                      <NotificationDrawerGroup
-                        className="osac-notification-center__group--critical"
-                        title={
-                          <span className="osac-notification-center__group-title">
-                            <span>Critical alerts</span>
-                            <span
-                              className="osac-notification-center__critical-toggle"
-                              onClick={(event) => event.stopPropagation()}
-                              onKeyDown={(event) => event.stopPropagation()}
-                            >
-                              <Switch
-                                id={`critical-alerts-only-${persona}`}
-                                aria-label="Show critical alerts only"
-                                isChecked={criticalOnly}
-                                onChange={(_event, checked) => {
-                                  setCriticalOnly(checked)
-                                  if (checked) {
-                                    setCriticalExpanded(true)
-                                    setOtherExpanded(false)
-                                  } else {
-                                    setOtherExpanded(true)
-                                  }
-                                }}
-                                label={String(criticalItems.length)}
-                              />
-                            </span>
-                          </span>
-                        }
-                        isExpanded={criticalExpanded}
-                        count={criticalItems.length}
-                        isRead={criticalItems.every((item) => !item.unread)}
-                        onExpand={(_event, value) => setCriticalExpanded(value)}
-                        headingLevel="h2"
-                      >
-                        {criticalItems.length > 0 ? (
-                          renderList(criticalItems, !criticalExpanded)
-                        ) : criticalExpanded ? (
-                          <EmptyState variant={EmptyStateVariant.full}>
-                            <EmptyStateBody>No critical alerts.</EmptyStateBody>
-                          </EmptyState>
+                    <>
+                      <NotificationDrawerGroupList>
+                        {renderSeverityGroup(DRAWER_SEVERITY_GROUPS[0])}
+                        {showOtherAlerts ? (
+                          <>
+                            {renderSeverityGroup(DRAWER_SEVERITY_GROUPS[1])}
+                            {renderSeverityGroup(DRAWER_SEVERITY_GROUPS[2])}
+                            {renderSeverityGroup(DRAWER_SEVERITY_GROUPS[3])}
+                          </>
                         ) : null}
-                      </NotificationDrawerGroup>
-
-                      {!criticalOnly ? (
-                        <NotificationDrawerGroup
-                          className="osac-notification-center__group--other"
-                          title="Other alerts"
-                          isExpanded={otherExpanded}
-                          count={otherItems.length}
-                          isRead={otherItems.every((item) => !item.unread)}
-                          onExpand={(_event, value) => setOtherExpanded(value)}
-                          headingLevel="h2"
-                        >
-                          {otherItems.length > 0 ? (
-                            renderList(otherItems, !otherExpanded)
-                          ) : otherExpanded ? (
-                            <EmptyState variant={EmptyStateVariant.full}>
-                              <EmptyStateBody>No other alerts.</EmptyStateBody>
-                            </EmptyState>
-                          ) : null}
-                        </NotificationDrawerGroup>
+                      </NotificationDrawerGroupList>
+                      {otherAlertsCount > 0 ? (
+                        <div className="osac-notification-center__disclosure">
+                          <Button
+                            variant="link"
+                            isInline
+                            onClick={() => setShowOtherAlerts((open) => !open)}
+                          >
+                            {showOtherAlerts
+                              ? 'Hide other alerts'
+                              : `Show all alerts (${otherAlertsCount} more)`}
+                          </Button>
+                        </div>
                       ) : null}
-                    </NotificationDrawerGroupList>
+                    </>
                   )}
                 </NotificationDrawerBody>
               </NotificationDrawer>
