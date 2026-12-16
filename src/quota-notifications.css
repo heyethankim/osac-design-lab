@@ -1329,16 +1329,36 @@
   }
 }
 
-.notification-inbox-details__message {
-  margin: 0 0 var(--pf-t--global--spacer--lg);
+.notification-inbox-details__fields {
+  --pf-v6-c-description-list--RowGap: var(--pf-t--global--spacer--sm);
+  margin-block-start: var(--pf-t--global--spacer--md);
   max-width: 48rem;
-  color: var(--pf-t--global--text--color--regular);
-  font-size: var(--pf-t--global--font--size--body--default);
-  line-height: var(--pf-t--global--font--line-height--body);
 }
 
-.notification-inbox-details__fields {
+/* Stacked label-above / value-below field layout (alert detail). */
+.notification-inbox-details__fields .pf-v6-c-description-list__group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-block-end: 0;
+}
+
+.notification-inbox-details__fields .pf-v6-c-description-list__term {
+  color: var(--pf-t--global--text--color--regular);
+  font-size: var(--pf-t--global--font--size--body--default);
+  font-weight: 600;
+}
+
+.notification-inbox-details__fields .pf-v6-c-description-list__description {
   max-width: 40rem;
+  color: var(--pf-t--global--text--color--regular);
+  font-size: var(--pf-t--global--font--size--body--default);
+}
+
+.notification-inbox-details__source-link.pf-v6-c-button {
+  font-size: inherit;
+  font-weight: inherit;
+  padding: 0;
 }
 
 .notifications-inbox-hub__undo {

@@ -83,15 +83,7 @@ export function NotificationInboxDetailsPage({
         </>
       }
     >
-      {message ? (
-        <p className="notification-inbox-details__message">{message}</p>
-      ) : null}
-
-      <DescriptionList
-        isHorizontal
-        isCompact
-        className="notification-inbox-details__fields"
-      >
+      <DescriptionList className="notification-inbox-details__fields">
         <DescriptionListGroup>
           <DescriptionListTerm>Severity</DescriptionListTerm>
           <DescriptionListDescription>
@@ -100,6 +92,12 @@ export function NotificationInboxDetailsPage({
             </Label>
           </DescriptionListDescription>
         </DescriptionListGroup>
+        {message ? (
+          <DescriptionListGroup>
+            <DescriptionListTerm>Description</DescriptionListTerm>
+            <DescriptionListDescription>{message}</DescriptionListDescription>
+          </DescriptionListGroup>
+        ) : null}
         <DescriptionListGroup>
           <DescriptionListTerm>Timestamp</DescriptionListTerm>
           <DescriptionListDescription>{notification.timestamp}</DescriptionListDescription>
@@ -111,8 +109,21 @@ export function NotificationInboxDetailsPage({
           </DescriptionListDescription>
         </DescriptionListGroup>
         <DescriptionListGroup>
-          <DescriptionListTerm>Category</DescriptionListTerm>
-          <DescriptionListDescription>{category}</DescriptionListDescription>
+          <DescriptionListTerm>Source</DescriptionListTerm>
+          <DescriptionListDescription>
+            {onOpenRelated ? (
+              <Button
+                variant="link"
+                isInline
+                className="notification-inbox-details__source-link"
+                onClick={onOpenRelated}
+              >
+                {category}
+              </Button>
+            ) : (
+              category
+            )}
+          </DescriptionListDescription>
         </DescriptionListGroup>
       </DescriptionList>
     </EntityDetailsPageShell>
