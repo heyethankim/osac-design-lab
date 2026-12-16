@@ -591,7 +591,8 @@
 }
 
 .provider-admin-quotas__focus-alert {
-  margin-block-end: var(--pf-t--global--spacer--md);
+  /* Parent flex gap already spaces alert → tabs; avoid stacking another margin. */
+  margin-block-end: 0;
 }
 
 .provider-admin-quotas__focus-alert .pf-v6-c-content--p {
@@ -629,7 +630,11 @@
   font-size: var(--pf-t--global--font--size--body--sm);
 }
 
-/* Parent workspace page flex gap spaces header → tabs → panel (match catalog). */
+/* Tighter stack than the default workspace lg gap (header → alert → tabs → panel). */
+.provider-admin-workspace-page.provider-admin-quotas {
+  gap: var(--pf-t--global--spacer--sm);
+}
+
 .provider-admin-quotas__tabs.pf-v6-c-tabs {
   margin-block: 0;
 }
