@@ -291,7 +291,7 @@ export type DeliveryAttempt = {
   at: string
 }
 
-const SUBS_KEY = 'osac.notifications.subscriptions.v10'
+const SUBS_KEY = 'osac.notifications.subscriptions.v11'
 
 /** Demo tenant used by the Notifications hub/wizard project picker. */
 export const NOTIFICATIONS_DEMO_TENANT_SLUG = 'northsummit'
@@ -366,7 +366,7 @@ const DEMO_SUBSCRIPTIONS: NotificationSubscription[] = [
     id: 'sub-platform-onboarding-slack',
     name: 'tenant-lifecycle-slack',
     channel: 'slack',
-    target: 'https://hooks.slack.com/services/T000/B001/PLATFORM',
+    target: 'https://hooks.slack.com/services/T000/B001/XXXX',
     events: ['tenant.onboarding_failed', 'quota.increase_requested'],
     scope: 'platform',
     enabled: true,
