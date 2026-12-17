@@ -90,6 +90,12 @@ function designsForTopic(topicId: string): DesignOption[] {
   }))
 }
 
+type TopicDocLink = {
+  id: string
+  label: string
+  href: string
+}
+
 type TopicCard = {
   id: string
   title: string
@@ -103,6 +109,8 @@ type TopicCard = {
     key: string
     href: string
   }[]
+  /** Design / implementation handoff docs (external). */
+  docLinks?: readonly TopicDocLink[]
   /** Shown above author attribution on topic cards. */
   fixVersion?: string
   authors: string
@@ -147,9 +155,16 @@ const LANDING_TOPICS: TopicCard[] = [
         href: 'https://redhat.atlassian.net/browse/OSAC-4500',
       },
     ],
+    docLinks: [
+      {
+        id: 'quotas-design-handoff',
+        label: 'Design Handoff',
+        href: 'https://docs.google.com/document/d/1CgYFnBZC9WNcvijrzsmkp7UakDAS2j2a9248rIA3w3k/edit?tab=t.0#heading=h.t9wbqbesjhpx',
+      },
+    ],
     fixVersion: '0.6',
     authors: 'Ethan Kim',
-    updated: 'December 14, 2026',
+    updated: 'December 17, 2026',
     personas: ['Provider Admin', 'Tenant Admin'],
     designs: designsForTopic(TOPIC_QUOTA_MANAGEMENT),
   },
@@ -165,9 +180,16 @@ const LANDING_TOPICS: TopicCard[] = [
         href: 'https://redhat.atlassian.net/browse/OSAC-75',
       },
     ],
+    docLinks: [
+      {
+        id: 'notifications-design-handoff',
+        label: 'Design Handoff',
+        href: 'https://docs.google.com/document/d/1jOtr92xXVW-TqKhEG6i-xQ6C5aITt-UJIfW_sUsr0uE/edit?tab=t.0#heading=h.smpl709acckn',
+      },
+    ],
     fixVersion: '0.6',
     authors: 'Ethan Kim',
-    updated: 'December 15, 2026',
+    updated: 'December 17, 2026',
     personas: ['Provider Admin', 'Tenant Admin', 'Tenant User'],
     designs: designsForTopic(TOPIC_NOTIFICATIONS),
   },
@@ -296,6 +318,7 @@ function topicSearchHaystack(topic: TopicCard): string {
       .map((design) => (design.fixVersion ? `fix version ${design.fixVersion}` : ''))
       .filter(Boolean),
     ...topic.designs.filter((design) => design.approved).map(() => 'approved'),
+    ...(topic.docLinks?.map((doc) => doc.label) ?? []),
   ]
     .filter(Boolean)
     .join(' ')
@@ -387,19 +410,27 @@ function DesignLinks({ title, designs }: { title: string; designs: DesignOption[
   )
 }
 
-function TopicJiraLinks({
+function TopicMetaLinks({
+  title,
   jiras,
+  docLinks,
 }: {
-  jiras: NonNullable<TopicCard['jiras']>
+  title: string
+  jiras?: TopicCard['jiras']
+  docLinks?: TopicCard['docLinks']
 }) {
+  if (!jiras?.length && !docLinks?.length) {
+    return null
+  }
+
   return (
     <Flex
       alignItems={{ default: 'alignItemsCenter' }}
       gap={{ default: 'gapSm' }}
       flexWrap={{ default: 'wrap' }}
-      className="bmaas-landing-topic-card__jiras"
+      className="bmaas-landing-topic-card__meta-links"
     >
-      {jiras.map((jira) => (
+      {jiras?.map((jira) => (
         <Button
           key={jira.key}
           variant="link"
@@ -414,6 +445,21 @@ function TopicJiraLinks({
           {jira.key}
         </Button>
       ))}
+      {docLinks?.map((doc) => (
+        <Button
+          key={doc.id}
+          variant="link"
+          component="a"
+          isInline
+          href={doc.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="bmaas-landing-topic-card__doc"
+          aria-label={`${title}: ${doc.label}`}
+        >
+          {doc.label}
+        </Button>
+      ))}
     </Flex>
   )
 }
@@ -425,6 +471,7 @@ function TopicDesignCard({
   status,
   isGoldPattern = false,
   jiras,
+  docLinks,
   fixVersion,
   authors,
   updated,
@@ -464,7 +511,7 @@ function TopicDesignCard({
                 </Label>
               ) : null}
             </Flex>
-            {jiras?.length ? <TopicJiraLinks jiras={jiras} /> : null}
+            <TopicMetaLinks title={title} jiras={jiras} docLinks={docLinks} />
           </Flex>
           <Title id={id} headingLevel="h3" size="lg" className="bmaas-landing-topic-card__title">
             {title}
@@ -532,7 +579,11 @@ function TopicListRow({
                 Golden pattern
               </Label>
             ) : null}
-            {topic.jiras?.length ? <TopicJiraLinks jiras={topic.jiras} /> : null}
+            <TopicMetaLinks
+              title={topic.title}
+              jiras={topic.jiras}
+              docLinks={topic.docLinks}
+            />
           </Flex>
           <Content component="p" className="bmaas-landing-topic-card__description">
             {topic.description}

@@ -415,11 +415,16 @@ select.pf-v6-c-form-control {
   margin: 0;
 }
 
-.bmaas-landing-topic-card__jira.pf-v6-c-button.pf-m-link {
+.bmaas-landing-topic-card__jira.pf-v6-c-button.pf-m-link,
+.bmaas-landing-topic-card__doc.pf-v6-c-button.pf-m-link {
   font-family: var(--pf-t--global--font--family--body);
   font-size: var(--pf-t--global--font--size--body--default);
   font-weight: 400;
   white-space: nowrap;
+}
+
+.bmaas-landing-topic-card__meta-links {
+  justify-content: flex-end;
 }
 
 .bmaas-landing-topic-card__body {
