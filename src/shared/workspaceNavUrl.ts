@@ -66,6 +66,13 @@ export const LANDING_FOCUS_TOPIC_PARAM = 'focus'
 /** Landing query key for shareable topic search (`/?q=addon`). */
 export const LANDING_SEARCH_PARAM = 'q'
 
+/** Landing query key for grid vs list browse mode (`/?view=list`). */
+export const LANDING_VIEW_PARAM = 'view'
+export const LANDING_VIEW_GRID = 'grid'
+export const LANDING_VIEW_LIST = 'list'
+
+export type LandingViewMode = typeof LANDING_VIEW_GRID | typeof LANDING_VIEW_LIST
+
 export const WORKSPACE_ACTION_CREATE_CATALOG_ITEM = 'create-catalog-item'
 export const WORKSPACE_ACTION_REGISTER_TENANT = 'register-tenant'
 export const WORKSPACE_ACTION_CREATE_SERVICE_ACCOUNT = 'create-service-account'
@@ -355,6 +362,16 @@ export function getLandingFocusTopicParam(searchParams: URLSearchParams): string
 
 export function getLandingSearchParam(searchParams: URLSearchParams): string {
   return searchParams.get(LANDING_SEARCH_PARAM) ?? ''
+}
+
+export function getLandingViewParam(
+  searchParams: URLSearchParams,
+): LandingViewMode | null {
+  const value = searchParams.get(LANDING_VIEW_PARAM)?.trim()
+  if (value === LANDING_VIEW_GRID || value === LANDING_VIEW_LIST) {
+    return value
+  }
+  return null
 }
 
 /** Build a shareable landing URL for a topic search query. */

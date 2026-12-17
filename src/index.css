@@ -338,6 +338,11 @@ select.pf-v6-c-form-control {
   --pf-v6-c-table--m-compact__td--PaddingBlockStart: var(--pf-t--global--spacer--md);
 }
 
+/* Avoid a double rule where the last topic row meets Resources. */
+.bmaas-landing-topic-table > .pf-v6-c-table__tbody > .pf-v6-c-table__tr:last-child {
+  border-block-end: none;
+}
+
 .bmaas-landing-topic-table .bmaas-landing-topic-card__links {
   flex-direction: column;
   flex-wrap: nowrap;
@@ -348,6 +353,10 @@ select.pf-v6-c-form-control {
 .bmaas-landing-topic-table .bmaas-landing-topic-card__links li,
 .bmaas-landing-topic-table .bmaas-landing-topic-card__link-muted {
   white-space: nowrap;
+}
+
+.bmaas-landing-topic-table .bmaas-landing-topic-row__cell--middle {
+  vertical-align: middle;
 }
 
 .bmaas-landing-topic-row__updated {

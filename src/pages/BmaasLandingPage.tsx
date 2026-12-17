@@ -48,8 +48,10 @@ import {
   buildProviderTenantContextSwitcherPath,
   getLandingFocusTopicParam,
   getLandingSearchParam,
+  getLandingViewParam,
   LANDING_FOCUS_TOPIC_PARAM,
   LANDING_SEARCH_PARAM,
+  LANDING_VIEW_PARAM,
 } from '../shared/workspaceNavUrl'
 import redHatHatLogoUrl from '../assets/Logo-RedHat-Hat-Color-RGB.svg?url'
 
@@ -590,7 +592,7 @@ function TopicListRow({
           </Content>
         </Flex>
       </Td>
-      <Td dataLabel="Personas">
+      <Td dataLabel="Personas" className="bmaas-landing-topic-row__cell--middle">
         <LabelGroup numLabels={4}>
           {topic.personas.map((persona) => (
             <Label key={persona} color="grey">
@@ -599,10 +601,10 @@ function TopicListRow({
           ))}
         </LabelGroup>
       </Td>
-      <Td dataLabel="Designs">
+      <Td dataLabel="Designs" className="bmaas-landing-topic-row__cell--middle">
         <DesignLinks title={topic.title} designs={topic.designs} />
       </Td>
-      <Td dataLabel="Updated">
+      <Td dataLabel="Updated" className="bmaas-landing-topic-row__cell--middle">
         <span className="bmaas-landing-topic-row__updated">{topic.updated}</span>
       </Td>
     </Tr>
@@ -613,8 +615,9 @@ export function BmaasLandingPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const focusTopicFromUrl = getLandingFocusTopicParam(searchParams)
   const searchValue = getLandingSearchParam(searchParams)
+  const viewFromUrl = getLandingViewParam(searchParams)
   const [focusedTopicId, setFocusedTopicId] = useState<string | null>(focusTopicFromUrl)
-  const [viewMode, setViewMode] = useState<ViewMode>(() => getLandingViewMode())
+  const viewMode: ViewMode = viewFromUrl ?? getLandingViewMode()
 
   const filteredTopics = useMemo(
     () =>
@@ -648,9 +651,35 @@ export function BmaasLandingPage() {
   }
 
   const handleViewModeChange = (nextViewMode: ViewMode) => {
-    setViewMode(nextViewMode)
     setLandingViewMode(nextViewMode)
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        next.set(LANDING_VIEW_PARAM, nextViewMode)
+        return next
+      },
+      { replace: true },
+    )
   }
+
+  useEffect(() => {
+    if (viewFromUrl) {
+      setLandingViewMode(viewFromUrl)
+      return
+    }
+
+    setSearchParams(
+      (current) => {
+        if (getLandingViewParam(current)) {
+          return current
+        }
+        const next = new URLSearchParams(current)
+        next.set(LANDING_VIEW_PARAM, viewMode)
+        return next
+      },
+      { replace: true },
+    )
+  }, [setSearchParams, viewFromUrl, viewMode])
 
   useEffect(() => {
     if (!focusTopicFromUrl) {
